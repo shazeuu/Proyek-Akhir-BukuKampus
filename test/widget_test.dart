@@ -1,30 +1,42 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:buku_kampus/main.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  testWidgets('Alur login, navigasi 4 tab, dan detail buku berjalan baik', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const BukuKampusApp());
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    // Awalnya AuthGate menampilkan LoginPage
+    expect(find.text('BukuKampus'), findsOneWidget);
+    expect(find.byKey(const Key('login_submit')), findsOneWidget);
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    // Isi email & kata sandi valid lalu masuk
+    await tester.enterText(
+      find.byKey(const Key('login_email')),
+      'hadrian@ith.ac.id',
+    );
+    await tester.enterText(
+      find.byKey(const Key('login_password')),
+      'rahasia123',
+    );
+    await tester.tap(find.byKey(const Key('login_submit')));
+    await tester.pumpAndSettle();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // MainShellPage tampil dengan 4 tab navigasi dan katalog buku
+    expect(find.byKey(const Key('main_nav_bar')), findsOneWidget);
+    expect(find.text('Katalog'), findsOneWidget);
+    expect(find.text('Bacaan'), findsOneWidget);
+    expect(find.text('Ulasan'), findsOneWidget);
+    expect(find.text('Profil'), findsOneWidget);
+    expect(find.text('Flutter Apprentice'), findsOneWidget);
+
+    // Klik buku -> passing data objek Book ke BookDetailPage
+    await tester.tap(find.text('Flutter Apprentice').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Detail Buku'), findsOneWidget);
+    expect(find.byKey(const Key('detail_save_status')), findsOneWidget);
   });
 }
