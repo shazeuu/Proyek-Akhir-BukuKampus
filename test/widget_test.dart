@@ -10,7 +10,8 @@ void main() {
     await tester.pumpWidget(const BukuKampusApp());
 
     // Awalnya AuthGate menampilkan LoginPage
-    expect(find.text('BukuKampus'), findsOneWidget);
+    expect(find.text('Selamat datang'), findsOneWidget);
+    expect(find.text('Masuk ke BukuKampus'), findsOneWidget);
     expect(find.byKey(const Key('login_submit')), findsOneWidget);
 
     // Isi email & kata sandi valid lalu masuk
@@ -22,6 +23,8 @@ void main() {
       find.byKey(const Key('login_password')),
       'rahasia123',
     );
+    await tester.ensureVisible(find.byKey(const Key('login_submit')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('login_submit')));
     await tester.pumpAndSettle();
 

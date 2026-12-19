@@ -9,6 +9,7 @@ import 'state/catalog_state.dart';
 import 'state/reading_list_state.dart';
 import 'state/review_state.dart';
 import 'state/theme_state.dart';
+import 'utils/app_colors.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,11 +19,8 @@ Future<void> main() async {
   runApp(const BukuKampusApp());
 }
 
-/// Root widget aplikasi BukuKampus dengan [MultiProvider] di atas [MaterialApp].
 class BukuKampusApp extends StatelessWidget {
   const BukuKampusApp({super.key});
-
-  static const Color _seedColor = Color(0xFFD884B8);
 
   @override
   Widget build(BuildContext context) {
@@ -36,58 +34,30 @@ class BukuKampusApp extends StatelessWidget {
       ],
       child: Builder(
         builder: (context) {
-          final themeMode =
-              context.select<ThemeState, ThemeMode>((state) => state.themeMode);
+          final themeMode = context.select<ThemeState, ThemeMode>(
+            (state) => state.themeMode,
+          );
 
           return MaterialApp(
             title: 'BukuKampus',
             debugShowCheckedModeBanner: false,
             themeMode: themeMode,
-            theme: _buildTheme(Brightness.light),
-            darkTheme: _buildTheme(Brightness.dark),
+            theme: ThemeData(
+              useMaterial3: true,
+              colorSchemeSeed: AppColors.primary,
+              fontFamily: 'Poppins',
+              scaffoldBackgroundColor: AppColors.background,
+            ),
+            darkTheme: ThemeData(
+              brightness: Brightness.dark,
+              useMaterial3: true,
+              colorSchemeSeed: AppColors.primary,
+              fontFamily: 'Poppins',
+              scaffoldBackgroundColor: AppColors.darkBackground,
+            ),
             home: const AuthGate(),
           );
         },
-      ),
-    );
-  }
-
-  ThemeData _buildTheme(Brightness brightness) {
-    final isDark = brightness == Brightness.dark;
-    final colorScheme = ColorScheme.fromSeed(
-      seedColor: _seedColor,
-      brightness: brightness,
-    );
-
-    return ThemeData(
-      useMaterial3: true,
-      colorScheme: colorScheme,
-      scaffoldBackgroundColor:
-          isDark ? const Color(0xFF17141A) : const Color(0xFFFAF7F2),
-      cardTheme: CardThemeData(
-        elevation: 0,
-        color: isDark
-            ? colorScheme.surfaceContainerHigh
-            : colorScheme.surfaceContainerLowest,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: colorScheme.outlineVariant.withValues(alpha: 0.6),
-          ),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: isDark
-            ? colorScheme.surfaceContainerHighest.withValues(alpha: 0.5)
-            : colorScheme.surface,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 12,
-        ),
       ),
     );
   }
