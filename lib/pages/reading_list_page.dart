@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../models/reading_item.dart';
 import '../state/reading_list_state.dart';
-import '../state/theme_state.dart';
 import '../utils/app_colors.dart';
 import 'book_detail_page.dart';
 import 'review_page.dart';
@@ -137,7 +136,6 @@ class ReadingListPage extends StatelessWidget {
                       Expanded(
                         child: Row(
                           children: [
-                            const SizedBox(width: 10),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -161,26 +159,6 @@ class ReadingListPage extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      // Tombol ganti tema terang / gelap
-                      IconButton(
-                        tooltip: isDark ? 'Mode Terang' : 'Mode Gelap',
-                        onPressed: () {
-                          context.read<ThemeState>().setDarkMode(!isDark);
-                        },
-                        style: IconButton.styleFrom(
-                          backgroundColor: buttonBgColor,
-                          foregroundColor: textColor,
-                          minimumSize: const Size(40, 40),
-                          padding: EdgeInsets.zero,
-                        ),
-                        icon: Icon(
-                          isDark
-                              ? Icons.light_mode_outlined
-                              : Icons.dark_mode_outlined,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 6),
                       // Tombol notifikasi memakai Badge (Modul 2-12)
                       IconButton(
                         tooltip: 'Notifikasi',
@@ -227,52 +205,7 @@ class ReadingListPage extends StatelessWidget {
                     ],
                   ),
                 ),
-
-                // 2. Tiga Kartu Ringkasan Status Bacaan
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      _StatusSummaryCard(
-                        label: 'Sedang\nDibaca',
-                        count: state.countByStatus(ReadingStatus.sedangDibaca),
-                        bgColor: isDark
-                            ? AppColors.darkButterYellow
-                            : AppColors.butterYellow,
-                        countColor: textColor,
-                        labelColor: isDark
-                            ? AppColors.darkOnButterYellow
-                            : AppColors.onButterYellow,
-                      ),
-                      const SizedBox(width: 10),
-                      _StatusSummaryCard(
-                        label: 'Ingin Dibaca',
-                        count: state.countByStatus(ReadingStatus.inginDibaca),
-                        bgColor: isDark
-                            ? AppColors.darkSkyBlue
-                            : AppColors.skyBlue,
-                        countColor: textColor,
-                        labelColor: isDark
-                            ? AppColors.darkOnSkyBlue
-                            : AppColors.onSkyBlue,
-                      ),
-                      const SizedBox(width: 10),
-                      _StatusSummaryCard(
-                        label: 'Selesai',
-                        count: state.countByStatus(ReadingStatus.selesai),
-                        bgColor: isDark
-                            ? AppColors.darkMintGreen
-                            : AppColors.mintGreen,
-                        countColor: textColor,
-                        labelColor: isDark
-                            ? AppColors.darkOnMintGreen
-                            : AppColors.onMintGreen,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-
+                
                 // 3. Tombol Filter Status Horizontal
                 SizedBox(
                   height: 40,

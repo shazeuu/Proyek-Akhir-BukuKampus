@@ -99,8 +99,8 @@ class _LoginPageState extends State<LoginPage> {
                   // Logo BukuKampus
                   Center(
                     child: Container(
-                      width: 250,
-                      height: 250,
+                      width: 180,
+                      height: 180,
                       padding: const EdgeInsets.all(4),
                       child: Image.asset(
                         'assets/images/Logo-BukuKampus.png',
@@ -110,7 +110,7 @@ class _LoginPageState extends State<LoginPage> {
 
                   // Judul & Deskripsi
                   Text(
-                    'Selamat datang',
+                    'Selamat datang!',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 30,
@@ -120,7 +120,7 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Siap menambah wawasan hari ini? Masuk atau daftar dengan email kampus untuk menyinkronkan daftar bacaanmu.',
+                    'Siap menambah wawasan hari ini? Masuk atau daftar untuk menyinkronkan daftar bacaanmu.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 14,
