@@ -2,9 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/book.dart';
+import '../models/reading_item.dart';
 import '../state/catalog_state.dart';
+import '../state/reading_list_state.dart';
 import '../state/theme_state.dart';
+import '../utils/app_colors.dart';
 import 'book_detail_page.dart';
+import 'reading_list_page.dart';
 
 /// Tab 1: Halaman katalog dan pencarian buku referensi kuliah.
 class CatalogPage extends StatefulWidget {
@@ -15,229 +19,888 @@ class CatalogPage extends StatefulWidget {
 }
 
 class _CatalogPageState extends State<CatalogPage> {
-  final _searchController = TextEditingController();
+  final TextEditingController searchController = TextEditingController();
+  final List<String> categories = const [
+    'Semua',
+    'Informatika',
+    'Basis Data',
+    'RPL',
+    'Jaringan',
+  ];
+
+  String selectedCategory = 'Semua';
 
   @override
   void dispose() {
-    _searchController.dispose();
+    searchController.dispose();
     super.dispose();
   }
 
-  void _runSearch([String? preset]) {
-    final keyword = (preset ?? _searchController.text).trim();
+  // Menjalankan pencarian buku dan menyimpan kata kunci ke riwayat.
+  void runSearch([String? preset]) {
+    final keyword = (preset ?? searchController.text).trim();
     if (preset != null) {
-      _searchController.text = preset;
+      searchController.text = preset;
     }
     context.read<CatalogState>().search(keyword);
     if (keyword.isNotEmpty) {
       context.read<ThemeState>().addSearchHistory(keyword);
     }
+    setState(() {});
   }
 
-  void _openDetail(Book book) {
+  // Membersihkan teks pencarian dan mengembalikan seluruh katalog buku.
+  void clearSearch() {
+    searchController.clear();
+    context.read<CatalogState>().clearSearch();
+    setState(() {});
+  }
+
+  // Berpindah ke halaman detail buku sambil mengirim objek Book.
+  void openDetail(Book book) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => BookDetailPage(book: book),
+        builder: (context) => BookDetailPage(book: book),
       ),
     );
   }
 
+  // Membuka halaman Daftar Bacaan untuk melihat seluruh riwayat bacaan.
+  void openAllReadingHistory() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ReadingListPage(),
+      ),
+    );
+  }
+
+  // Menambah atau menghapus buku dari Daftar Bacaan melalui tombol bookmark.
+  void toggleBookmark(Book book, bool isSaved) {
+    final readingList = context.read<ReadingListState>();
+    if (isSaved) {
+      readingList.removeBook(book.id);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${book.title} dihapus dari Daftar Bacaan.'),
+        ),
+      );
+    } else {
+      readingList.saveBook(book, ReadingStatus.inginDibaca);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${book.title} disimpan ke Daftar Bacaan.'),
+        ),
+      );
+    }
+  }
+
+  // Menentukan kategori buku secara sederhana berdasarkan kata kunci judul.
+  String getBookCategory(Book book) {
+    final lowerTitle = book.title.toLowerCase();
+    if (lowerTitle.contains('basis data') || lowerTitle.contains('sql')) {
+      return 'Basis Data';
+    }
+    if (lowerTitle.contains('rekayasa') ||
+        lowerTitle.contains('clean code') ||
+        lowerTitle.contains('rpl')) {
+      return 'RPL';
+    }
+    if (lowerTitle.contains('jaringan') || lowerTitle.contains('network')) {
+      return 'Jaringan';
+    }
+    return 'Informatika';
+  }
+
+  Color getCategoryBgColor(String category, bool isDark) {
+    switch (category) {
+      case 'Basis Data':
+        return isDark ? AppColors.darkLavenderBlush : AppColors.lavenderBlush;
+      case 'RPL':
+        return isDark ? AppColors.darkPeachCoral : AppColors.peachCoral;
+      case 'Jaringan':
+        return isDark ? AppColors.darkMintGreen : AppColors.mintGreen;
+      default:
+        return isDark ? AppColors.darkSkyBlue : AppColors.skyBlue;
+    }
+  }
+
+  Color getCategoryTextColor(String category, bool isDark) {
+    switch (category) {
+      case 'Basis Data':
+        return isDark
+            ? AppColors.darkOnLavenderBlush
+            : AppColors.onLavenderBlush;
+      case 'RPL':
+        return isDark ? AppColors.darkOnPeachCoral : AppColors.onPeachCoral;
+      case 'Jaringan':
+        return isDark ? AppColors.darkOnMintGreen : AppColors.onMintGreen;
+      default:
+        return isDark ? AppColors.darkOnSkyBlue : AppColors.onSkyBlue;
+    }
+  }
+
+  // Nilai progres sederhana berdasarkan status bacaan untuk LinearProgressIndicator.
+  double getReadingProgress(String status) {
+    if (status == ReadingStatus.selesai) {
+      return 1.0;
+    }
+    if (status == ReadingStatus.sedangDibaca) {
+      return 0.64;
+    }
+    return 0.15;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isGrid = context.select<ThemeState, bool>((s) => s.isGridView);
-    final scheme = Theme.of(context).colorScheme;
+
+    final backgroundColor =
+        isDark ? AppColors.darkBackground : AppColors.background;
+    final cardColor =
+        isDark ? AppColors.darkCardBackground : AppColors.cardBackground;
+    final tabBgColor =
+        isDark ? AppColors.darkTabBackground : AppColors.tabBackground;
+    final tabActiveColor =
+        isDark ? AppColors.darkTabActive : AppColors.primaryContainer;
+    final tabActiveTextColor =
+        isDark ? AppColors.darkTabActiveText : AppColors.onPrimaryContainer;
+    final buttonBgColor = isDark
+        ? AppColors.darkSurfaceContainerHigh
+        : AppColors.surfaceContainerHigh;
+    final syncColor = isDark ? AppColors.darkSyncGreen : AppColors.syncGreen;
+    final primaryColor = isDark ? AppColors.darkPrimary : AppColors.primary;
+    final textColor = isDark ? AppColors.darkText : AppColors.text;
+    final secondaryTextColor =
+        isDark ? AppColors.darkSecondaryText : AppColors.secondaryText;
+    final borderColor = isDark ? AppColors.darkBorder : AppColors.border;
+    final statusBgColor =
+        isDark ? AppColors.darkButterYellow : AppColors.butterYellow;
+    final statusTextColor =
+        isDark ? AppColors.darkOnButterYellow : AppColors.onButterYellow;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('BukuKampus'),
-        actions: [
-          IconButton(
-            tooltip: isGrid ? 'Tampilan List' : 'Tampilan Grid',
-            onPressed: () => context.read<ThemeState>().setGridView(!isGrid),
-            icon: Icon(
-              isGrid ? Icons.view_list_rounded : Icons.grid_view_rounded,
-            ),
-          ),
-        ],
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const Key('catalog_search_field'),
-                    controller: _searchController,
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (_) => _runSearch(),
-                    decoration: InputDecoration(
-                      hintText: 'Cari buku referensi...',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: IconButton(
-                        tooltip: 'Bersihkan pencarian',
-                        onPressed: () {
-                          _searchController.clear();
-                          context.read<CatalogState>().clearSearch();
-                        },
-                        icon: const Icon(Icons.close),
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  key: const Key('catalog_search_button'),
-                  onPressed: _runSearch,
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(72, 48),
-                  ),
-                  child: const Text('Cari'),
-                ),
-              ],
-            ),
-          ),
-          Consumer<ThemeState>(
-            builder: (context, themeState, child) {
-              if (themeState.searchHistory.isEmpty) {
-                return const SizedBox.shrink();
-              }
-              return SizedBox(
-                height: 44,
-                child: ListView.separated(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  scrollDirection: Axis.horizontal,
-                  itemCount: themeState.searchHistory.length,
-                  separatorBuilder: (_, _) => const SizedBox(width: 8),
-                  itemBuilder: (context, index) {
-                    final keyword = themeState.searchHistory[index];
-                    return ActionChip(
-                      label: Text(keyword),
-                      onPressed: () => _runSearch(keyword),
-                    );
-                  },
-                ),
-              );
-            },
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: Consumer<CatalogState>(
-              builder: (context, catalog, child) {
-                if (catalog.books.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.search_off_rounded,
-                            size: 48,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Buku "${catalog.query}" tidak ditemukan',
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-
-                if (isGrid) {
-                  return GridView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: catalog.books.length,
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                      crossAxisCount: 2,
-                      crossAxisSpacing: 12,
-                      mainAxisSpacing: 12,
-                      childAspectRatio: 0.85,
-                    ),
-                    itemBuilder: (context, index) {
-                      final book = catalog.books[index];
-                      return _BookGridCard(
-                        book: book,
-                        onTap: () => _openDetail(book),
-                      );
-                    },
-                  );
-                }
-
-                return ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: catalog.books.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 10),
-                  itemBuilder: (context, index) {
-                    final book = catalog.books[index];
-                    return _BookListCard(
-                      book: book,
-                      onTap: () => _openDetail(book),
-                    );
-                  },
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BookListCard extends StatelessWidget {
-  const _BookListCard({required this.book, required this.onTap});
-
-  final Book book;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
+      backgroundColor: backgroundColor,
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _BookCoverPlaceholder(width: 52, height: 70),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      book.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
+              // 1. Header Atas: Ikon BukuKampus, Status Sinkron, Tema, Notifikasi, Logo ITH
+              Row(
+                children: [
+                  Expanded(
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryContainer,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: const Icon(
+                            Icons.menu_book_rounded,
+                            color: AppColors.onPrimaryContainer,
+                            size: 22,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'BukuKampus',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.w700,
+                                  color: textColor,
+                                  height: 1.2,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Row(
+                                children: [
+                                  Icon(
+                                    Icons.cloud_done_rounded,
+                                    size: 14,
+                                    color: syncColor,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      'Sinkronisasi aktif',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: secondaryTextColor,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // Tombol ubah tema terang/gelap
+                  Material(
+                    color: buttonBgColor,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () {
+                        context.read<ThemeState>().setDarkMode(!isDark);
+                      },
+                      child: SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Icon(
+                          isDark
+                              ? Icons.light_mode_outlined
+                              : Icons.dark_mode_outlined,
+                          size: 20,
+                          color: textColor,
+                        ),
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${book.author}${book.publishYear != null ? ' • ${book.publishYear}' : ''}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  // Tombol notifikasi dengan titik indikator memakai Stack + Positioned
+                  Material(
+                    color: buttonBgColor,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: () {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Belum ada notifikasi pengingat membaca.',
+                            ),
+                          ),
+                        );
+                      },
+                      child: SizedBox(
+                        width: 40,
+                        height: 40,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Icon(
+                              Icons.notifications_outlined,
+                              size: 20,
+                              color: textColor,
+                            ),
+                            Positioned(
+                              top: 9,
+                              right: 10,
+                              child: Container(
+                                width: 8,
+                                height: 8,
+                                decoration: BoxDecoration(
+                                  color: primaryColor,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  // Logo kampus ITHbulat.png berbentuk lingkaran
+                  Container(
+                    width: 40,
+                    height: 40,
+                    padding: const EdgeInsets.all(2),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: borderColor),
+                    ),
+                    child: ClipOval(
+                      child: Image.asset(
+                        'assets/images/ITHbulat.png',
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+
+              // 2. Kolom Pencarian berbentuk kapsul (pill)
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
+                decoration: BoxDecoration(
+                  color: tabBgColor,
+                  borderRadius: BorderRadius.circular(28),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.search_rounded,
+                      size: 20,
+                      color: secondaryTextColor,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: TextField(
+                        key: const Key('catalog_search_field'),
+                        controller: searchController,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: (value) => runSearch(),
+                        onChanged: (value) => setState(() {}),
+                        style: TextStyle(fontSize: 14, color: textColor),
+                        decoration: InputDecoration(
+                          hintText: 'Cari judul buku, penulis, atau topik...',
+                          hintStyle: TextStyle(
+                            fontSize: 14,
+                            color: secondaryTextColor,
+                          ),
+                          border: InputBorder.none,
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    if (searchController.text.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Bersihkan pencarian',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: clearSearch,
+                        icon: Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: secondaryTextColor,
+                        ),
+                      ),
+                    Material(
+                      color: AppColors.primaryContainer,
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        key: const Key('catalog_search_button'),
+                        customBorder: const CircleBorder(),
+                        onTap: () => runSearch(),
+                        child: const SizedBox(
+                          width: 38,
+                          height: 38,
+                          child: Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 20,
+                            color: AppColors.onPrimaryContainer,
+                          ),
+                        ),
                       ),
                     ),
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+              const SizedBox(height: 12),
+
+              // 3. Riwayat Pencarian ("Terakhir:")
+              Consumer<ThemeState>(
+                builder: (context, themeState, child) {
+                  if (themeState.searchHistory.isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  return Row(
+                    children: [
+                      Text(
+                        'Terakhir:',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: secondaryTextColor,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: SizedBox(
+                          height: 32,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: themeState.searchHistory.length,
+                            separatorBuilder: (context, index) =>
+                                const SizedBox(width: 8),
+                            itemBuilder: (context, index) {
+                              final keyword = themeState.searchHistory[index];
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: tabBgColor,
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    InkWell(
+                                      onTap: () => runSearch(keyword),
+                                      child: Text(
+                                        keyword,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w500,
+                                          color: textColor,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    InkWell(
+                                      onTap: () {
+                                        context
+                                            .read<ThemeState>()
+                                            .removeSearchHistory(keyword);
+                                      },
+                                      child: Icon(
+                                        Icons.close_rounded,
+                                        size: 14,
+                                        color: secondaryTextColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+              const SizedBox(height: 22),
+
+              // 4. Bagian "Lanjutkan Bacaan" (tanpa gambar sampul buku)
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Lanjutkan Bacaan',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Material(
+                    color: tabBgColor,
+                    borderRadius: BorderRadius.circular(20),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: openAllReadingHistory,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        child: Text(
+                          'Lihat semua riwayat →',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: secondaryTextColor,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Consumer<ReadingListState>(
+                builder: (context, readingState, child) {
+                  final sedangDibaca = readingState.allItems
+                      .where(
+                        (item) => item.status == ReadingStatus.sedangDibaca,
+                      )
+                      .toList();
+                  final previewItems = sedangDibaca.isNotEmpty
+                      ? sedangDibaca
+                      : readingState.allItems;
+
+                  if (previewItems.isEmpty) {
+                    return Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Text(
+                        'Belum ada buku dalam daftar bacaan.',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: secondaryTextColor,
+                        ),
+                      ),
+                    );
+                  }
+
+                  return SizedBox(
+                    height: 148,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: previewItems.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(width: 12),
+                      itemBuilder: (context, index) {
+                        final item = previewItems[index];
+                        final progress = getReadingProgress(item.status);
+                        return SizedBox(
+                          width: 248,
+                          child: Material(
+                            color: cardColor,
+                            borderRadius: BorderRadius.circular(20),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(20),
+                              onTap: () => openDetail(item.toBook()),
+                              child: Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: borderColor),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: statusBgColor,
+                                            borderRadius:
+                                                BorderRadius.circular(20),
+                                          ),
+                                          child: Text(
+                                            ReadingStatus.labelOf(item.status),
+                                            style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: statusTextColor,
+                                            ),
+                                          ),
+                                        ),
+                                        const Spacer(),
+                                        if (item.publishYear != null)
+                                          Text(
+                                            '${item.publishYear}',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: secondaryTextColor,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      item.title,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w700,
+                                        color: textColor,
+                                        height: 1.25,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      item.author,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: secondaryTextColor,
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(8),
+                                      child: LinearProgressIndicator(
+                                        value: progress,
+                                        minHeight: 6,
+                                        backgroundColor: buttonBgColor,
+                                        color: primaryColor,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 24),
+
+              // 5. Header "Katalog Referensi" dan tombol ganti tampilan List / Grid
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Katalog Referensi',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: tabBgColor,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Material(
+                          color: !isGrid ? tabActiveColor : Colors.transparent,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () {
+                              context.read<ThemeState>().setGridView(false);
+                            },
+                            child: SizedBox(
+                              width: 34,
+                              height: 34,
+                              child: Icon(
+                                Icons.view_list_rounded,
+                                size: 18,
+                                color: !isGrid
+                                    ? tabActiveTextColor
+                                    : secondaryTextColor,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Material(
+                          color: isGrid ? tabActiveColor : Colors.transparent,
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: () {
+                              context.read<ThemeState>().setGridView(true);
+                            },
+                            child: SizedBox(
+                              width: 34,
+                              height: 34,
+                              child: Icon(
+                                Icons.grid_view_rounded,
+                                size: 18,
+                                color: isGrid
+                                    ? tabActiveTextColor
+                                    : secondaryTextColor,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+
+              // 6. Filter Kategori (Chips Horizontal)
+              SizedBox(
+                height: 38,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: categories.length,
+                  separatorBuilder: (context, index) =>
+                      const SizedBox(width: 8),
+                  itemBuilder: (context, index) {
+                    final category = categories[index];
+                    final isActive = selectedCategory == category;
+                    return Material(
+                      color: isActive ? tabActiveColor : cardColor,
+                      borderRadius: BorderRadius.circular(20),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () {
+                          setState(() {
+                            selectedCategory = category;
+                          });
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(20),
+                            border: isActive
+                                ? null
+                                : Border.all(color: borderColor),
+                          ),
+                          child: Text(
+                            category,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: isActive
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: isActive
+                                  ? tabActiveTextColor
+                                  : secondaryTextColor,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // 7. Daftar Buku Katalog (Mode List / Grid, tanpa gambar sampul)
+              Consumer2<CatalogState, ReadingListState>(
+                builder: (context, catalog, readingState, child) {
+                  final filteredBooks = selectedCategory == 'Semua'
+                      ? catalog.books
+                      : catalog.books
+                          .where(
+                            (book) => getBookCategory(book) == selectedCategory,
+                          )
+                          .toList();
+
+                  if (filteredBooks.isEmpty) {
+                    return Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(24),
+                      decoration: BoxDecoration(
+                        color: cardColor,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: borderColor),
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.search_off_rounded,
+                            size: 44,
+                            color: secondaryTextColor,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Buku tidak ditemukan untuk filter atau pencarian ini.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: secondaryTextColor,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextButton(
+                            onPressed: () {
+                              selectedCategory = 'Semua';
+                              clearSearch();
+                            },
+                            child: Text(
+                              'Reset Pencarian & Filter',
+                              style: TextStyle(
+                                color: primaryColor,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  if (isGrid) {
+                    return GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: filteredBooks.length,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        childAspectRatio: 0.98,
+                      ),
+                      itemBuilder: (context, index) {
+                        final book = filteredBooks[index];
+                        final category = getBookCategory(book);
+                        final isSaved =
+                            readingState.findByBookId(book.id) != null;
+                        return _BookGridCard(
+                          book: book,
+                          category: category,
+                          categoryBgColor:
+                              getCategoryBgColor(category, isDark),
+                          categoryTextColor:
+                              getCategoryTextColor(category, isDark),
+                          cardColor: cardColor,
+                          borderColor: borderColor,
+                          textColor: textColor,
+                          secondaryTextColor: secondaryTextColor,
+                          primaryColor: primaryColor,
+                          isSaved: isSaved,
+                          onTap: () => openDetail(book),
+                          onBookmarkTap: () => toggleBookmark(book, isSaved),
+                        );
+                      },
+                    );
+                  }
+
+                  return ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: filteredBooks.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: 12),
+                    itemBuilder: (context, index) {
+                      final book = filteredBooks[index];
+                      final category = getBookCategory(book);
+                      final isSaved =
+                          readingState.findByBookId(book.id) != null;
+                      return _BookListCard(
+                        book: book,
+                        category: category,
+                        categoryBgColor: getCategoryBgColor(category, isDark),
+                        categoryTextColor:
+                            getCategoryTextColor(category, isDark),
+                        cardColor: cardColor,
+                        borderColor: borderColor,
+                        textColor: textColor,
+                        secondaryTextColor: secondaryTextColor,
+                        primaryColor: primaryColor,
+                        isSaved: isSaved,
+                        onTap: () => openDetail(book),
+                        onBookmarkTap: () => toggleBookmark(book, isSaved),
+                      );
+                    },
+                  );
+                },
+              ),
             ],
           ),
         ),
@@ -246,34 +909,225 @@ class _BookListCard extends StatelessWidget {
   }
 }
 
-class _BookGridCard extends StatelessWidget {
-  const _BookGridCard({required this.book, required this.onTap});
+// Kartu buku untuk tampilan List (tanpa gambar sampul).
+class _BookListCard extends StatelessWidget {
+  const _BookListCard({
+    required this.book,
+    required this.category,
+    required this.categoryBgColor,
+    required this.categoryTextColor,
+    required this.cardColor,
+    required this.borderColor,
+    required this.textColor,
+    required this.secondaryTextColor,
+    required this.primaryColor,
+    required this.isSaved,
+    required this.onTap,
+    required this.onBookmarkTap,
+  });
 
   final Book book;
+  final String category;
+  final Color categoryBgColor;
+  final Color categoryTextColor;
+  final Color cardColor;
+  final Color borderColor;
+  final Color textColor;
+  final Color secondaryTextColor;
+  final Color primaryColor;
+  final bool isSaved;
   final VoidCallback onTap;
+  final VoidCallback onBookmarkTap;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
-
-    return Card(
+    return Material(
+      color: cardColor,
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: borderColor),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: categoryBgColor,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        category,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: categoryTextColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      book.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      book.author,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: secondaryTextColor,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${book.publishYear ?? '-'} • Katalog Buku',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: secondaryTextColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              IconButton(
+                tooltip:
+                    isSaved ? 'Hapus dari Daftar Bacaan' : 'Simpan ke Bacaan',
+                onPressed: onBookmarkTap,
+                icon: Icon(
+                  isSaved
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_add_outlined,
+                  color: isSaved ? primaryColor : secondaryTextColor,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// Kartu buku untuk tampilan Grid (tanpa gambar sampul).
+class _BookGridCard extends StatelessWidget {
+  const _BookGridCard({
+    required this.book,
+    required this.category,
+    required this.categoryBgColor,
+    required this.categoryTextColor,
+    required this.cardColor,
+    required this.borderColor,
+    required this.textColor,
+    required this.secondaryTextColor,
+    required this.primaryColor,
+    required this.isSaved,
+    required this.onTap,
+    required this.onBookmarkTap,
+  });
+
+  final Book book;
+  final String category;
+  final Color categoryBgColor;
+  final Color categoryTextColor;
+  final Color cardColor;
+  final Color borderColor;
+  final Color textColor;
+  final Color secondaryTextColor;
+  final Color primaryColor;
+  final bool isSaved;
+  final VoidCallback onTap;
+  final VoidCallback onBookmarkTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: cardColor,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: borderColor),
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Center(child: _BookCoverPlaceholder(width: 56, height: 72)),
+              Row(
+                children: [
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: categoryBgColor,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        category,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          color: categoryTextColor,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: onBookmarkTap,
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(
+                        isSaved
+                            ? Icons.bookmark_rounded
+                            : Icons.bookmark_add_outlined,
+                        size: 20,
+                        color: isSaved ? primaryColor : secondaryTextColor,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 10),
               Text(
                 book.title,
-                maxLines: 2,
+                maxLines: 3,
                 overflow: TextOverflow.ellipsis,
-                style: textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w600,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: textColor,
+                  height: 1.25,
                 ),
               ),
               const Spacer(),
@@ -281,44 +1135,24 @@ class _BookGridCard extends StatelessWidget {
                 book.author,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: secondaryTextColor,
                 ),
               ),
-              if (book.publishYear != null)
-                Text(
-                  '${book.publishYear}',
-                  style: textTheme.labelSmall?.copyWith(
-                    color: scheme.primary,
-                  ),
+              const SizedBox(height: 2),
+              Text(
+                '${book.publishYear ?? '-'} • Katalog Buku',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  color: secondaryTextColor,
                 ),
+              ),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _BookCoverPlaceholder extends StatelessWidget {
-  const _BookCoverPlaceholder({required this.width, required this.height});
-
-  final double width;
-  final double height;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: width,
-      height: height,
-      decoration: BoxDecoration(
-        color: scheme.primaryContainer.withValues(alpha: 0.7),
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: Icon(
-        Icons.menu_book_rounded,
-        color: scheme.onPrimaryContainer,
       ),
     );
   }

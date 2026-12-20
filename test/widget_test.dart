@@ -11,7 +11,6 @@ void main() {
 
     // Awalnya AuthGate menampilkan LoginPage
     expect(find.text('Selamat datang'), findsOneWidget);
-    expect(find.text('Masuk ke BukuKampus'), findsOneWidget);
     expect(find.byKey(const Key('login_submit')), findsOneWidget);
 
     // Isi email & kata sandi valid lalu masuk
@@ -34,7 +33,7 @@ void main() {
     expect(find.text('Bacaan'), findsOneWidget);
     expect(find.text('Ulasan'), findsOneWidget);
     expect(find.text('Profil'), findsOneWidget);
-    expect(find.text('Flutter Apprentice'), findsOneWidget);
+    expect(find.text('Flutter Apprentice'), findsAtLeastNWidgets(1));
 
     // Klik buku -> passing data objek Book ke BookDetailPage
     await tester.tap(find.text('Flutter Apprentice').first);

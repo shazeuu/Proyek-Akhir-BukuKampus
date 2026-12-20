@@ -3,7 +3,6 @@ import 'package:provider/provider.dart';
 
 import '../state/auth_state.dart';
 import '../utils/app_colors.dart';
-import 'register_page.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -35,11 +34,15 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  void openRegister() {
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (context) => const RegisterPage()),
-    );
+  void switchToMode(bool registerMode) {
+    formKey.currentState?.reset();
+    nameController.clear();
+    emailController.clear();
+    passwordController.clear();
+    setState(() {
+      isRegisterMode = registerMode;
+      obscurePassword = true;
+    });
   }
 
   void forgotPassword() {
@@ -117,6 +120,7 @@ class _LoginPageState extends State<LoginPage> {
                   // Judul & Deskripsi
                   Text(
                     'Selamat datang',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.w600,
@@ -126,6 +130,7 @@ class _LoginPageState extends State<LoginPage> {
                   const SizedBox(height: 4),
                   Text(
                     'Siap menambah wawasan hari ini? Masuk atau daftar dengan email kampus untuk menyinkronkan daftar bacaan dan catatan pribadimu.',
+                    textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 14,
                       color: secondaryTextColor,
@@ -158,125 +163,154 @@ class _LoginPageState extends State<LoginPage> {
                               child: Row(
                                 children: [
                                   Expanded(
-                                    child: !isRegisterMode
-                                        ? ElevatedButton(
-                                            key: const Key('login_tab_masuk'),
-                                            onPressed: () {
-                                              setState(() {
-                                                isRegisterMode = false;
-                                              });
-                                            },
-                                            style: ElevatedButton.styleFrom(
-                                              elevation: 0,
-                                              backgroundColor: tabActiveColor,
-                                              foregroundColor:
-                                                  tabActiveTextColor,
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(30),
-                                              ),
-                                            ),
-                                            child: const Text('Masuk'),
-                                          )
-                                        : TextButton(
-                                            key: const Key('login_tab_masuk'),
-                                            onPressed: () {
-                                              setState(() {
-                                                isRegisterMode = false;
-                                              });
-                                            },
-                                            style: TextButton.styleFrom(
-                                              foregroundColor:
-                                                  secondaryTextColor,
-                                            ),
-                                            child: const Text('Masuk'),
+                                    child: GestureDetector(
+                                      key: const Key('login_tab_masuk'),
+                                      onTap: () => switchToMode(false),
+                                      child: AnimatedContainer(
+                                        duration: const Duration(
+                                          milliseconds: 220,
+                                        ),
+                                        curve: Curves.easeInOut,
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 10,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: !isRegisterMode
+                                              ? tabActiveColor
+                                              : Colors.transparent,
+                                          borderRadius:
+                                              BorderRadius.circular(30),
+                                        ),
+                                        child: AnimatedDefaultTextStyle(
+                                          duration: const Duration(
+                                            milliseconds: 220,
                                           ),
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: !isRegisterMode
+                                                ? tabActiveTextColor
+                                                : secondaryTextColor,
+                                          ),
+                                          child: const Text(
+                                            'Masuk',
+                                            textAlign: TextAlign.center,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                   const SizedBox(width: 4),
                                   Expanded(
-                                    child: isRegisterMode
-                                        ? ElevatedButton(
-                                            key: const Key('login_tab_daftar'),
-                                            onPressed: () {
-                                              setState(() {
-                                                isRegisterMode = true;
-                                              });
-                                            },
-                                            style: ElevatedButton.styleFrom(
-                                              elevation: 0,
-                                              backgroundColor: tabActiveColor,
-                                              foregroundColor:
-                                                  tabActiveTextColor,
-                                              shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(30),
-                                              ),
-                                            ),
-                                            child: const Text('Daftar Akun'),
-                                          )
-                                        : TextButton(
-                                            key: const Key('login_tab_daftar'),
-                                            onPressed: () {
-                                              setState(() {
-                                                isRegisterMode = true;
-                                              });
-                                            },
-                                            style: TextButton.styleFrom(
-                                              foregroundColor:
-                                                  secondaryTextColor,
-                                            ),
-                                            child: const Text('Daftar Akun'),
+                                    child: GestureDetector(
+                                      key: const Key('login_tab_daftar'),
+                                      onTap: () => switchToMode(true),
+                                      child: AnimatedContainer(
+                                        duration: const Duration(
+                                          milliseconds: 220,
+                                        ),
+                                        curve: Curves.easeInOut,
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 10,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: isRegisterMode
+                                              ? tabActiveColor
+                                              : Colors.transparent,
+                                          borderRadius:
+                                              BorderRadius.circular(30),
+                                        ),
+                                        child: AnimatedDefaultTextStyle(
+                                          duration: const Duration(
+                                            milliseconds: 220,
                                           ),
+                                          style: TextStyle(
+                                            fontFamily: 'Poppins',
+                                            fontSize: 14,
+                                            fontWeight: FontWeight.w600,
+                                            color: isRegisterMode
+                                                ? tabActiveTextColor
+                                                : secondaryTextColor,
+                                          ),
+                                          child: const Text(
+                                            'Daftar Akun',
+                                            textAlign: TextAlign.center,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ],
                               ),
                             ),
                             const SizedBox(height: 16),
 
-                            // Nama Lengkap (hanya tampil saat tab Daftar Akun)
-                            if (isRegisterMode) ...[
-                              Text(
-                                'Nama Lengkap',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: textColor,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              TextFormField(
-                                key: const Key('login_name'),
-                                controller: nameController,
-                                textInputAction: TextInputAction.next,
-                                decoration: InputDecoration(
-                                  hintText: 'Nadia Putri',
-                                  filled: true,
-                                  fillColor: backgroundColor,
-                                  border: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                    borderSide: BorderSide(color: borderColor),
-                                  ),
-                                  enabledBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                    borderSide: BorderSide(color: borderColor),
-                                  ),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderRadius: BorderRadius.circular(16),
-                                    borderSide: BorderSide(
-                                      color: primaryColor,
-                                      width: 2,
+                            // Nama Lengkap (muncul halus saat tab Daftar Akun)
+                            AnimatedCrossFade(
+                              duration: const Duration(milliseconds: 250),
+                              sizeCurve: Curves.easeInOut,
+                              firstCurve: Curves.easeOut,
+                              secondCurve: Curves.easeIn,
+                              crossFadeState: isRegisterMode
+                                  ? CrossFadeState.showSecond
+                                  : CrossFadeState.showFirst,
+                              firstChild: const SizedBox.shrink(),
+                              secondChild: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Text(
+                                    'Nama Lengkap',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: textColor,
                                     ),
                                   ),
-                                ),
-                                validator: (value) {
-                                  if ((value?.trim() ?? '').isEmpty) {
-                                    return 'Nama lengkap wajib diisi';
-                                  }
-                                  return null;
-                                },
+                                  const SizedBox(height: 4),
+                                  TextFormField(
+                                    key: const Key('login_name'),
+                                    controller: nameController,
+                                    textInputAction: TextInputAction.next,
+                                    decoration: InputDecoration(
+                                      hintText: 'Masukkan nama lengkap',
+                                      hintStyle: TextStyle(
+                                        color: secondaryTextColor.withValues(
+                                          alpha: 0.55,
+                                        ),
+                                      ),
+                                      filled: true,
+                                      fillColor: backgroundColor,
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                        borderSide:
+                                            BorderSide(color: borderColor),
+                                      ),
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                        borderSide:
+                                            BorderSide(color: borderColor),
+                                      ),
+                                      focusedBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                        borderSide: BorderSide(
+                                          color: primaryColor,
+                                          width: 2,
+                                        ),
+                                      ),
+                                    ),
+                                    validator: (value) {
+                                      if (!isRegisterMode) return null;
+                                      if ((value?.trim() ?? '').isEmpty) {
+                                        return 'Nama lengkap wajib diisi';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: 12),
+                                ],
                               ),
-                              const SizedBox(height: 12),
-                            ],
+                            ),
 
                             // Email Mahasiswa
                             Text(
@@ -294,7 +328,12 @@ class _LoginPageState extends State<LoginPage> {
                               keyboardType: TextInputType.emailAddress,
                               textInputAction: TextInputAction.next,
                               decoration: InputDecoration(
-                                hintText: 'nama@mahasiswa.ac.id',
+                                hintText: 'nama@mahasiswa.ith.ac.id',
+                                hintStyle: TextStyle(
+                                  color: secondaryTextColor.withValues(
+                                    alpha: 0.55,
+                                  ),
+                                ),
                                 filled: true,
                                 fillColor: backgroundColor,
                                 border: OutlineInputBorder(
@@ -336,13 +375,20 @@ class _LoginPageState extends State<LoginPage> {
                                     color: textColor,
                                   ),
                                 ),
-                                TextButton(
-                                  onPressed: forgotPassword,
-                                  child: Text(
-                                    'Lupa kata sandi?',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: primaryColor,
+                                IgnorePointer(
+                                  ignoring: isRegisterMode,
+                                  child: AnimatedOpacity(
+                                    duration: const Duration(milliseconds: 200),
+                                    opacity: isRegisterMode ? 0 : 1,
+                                    child: TextButton(
+                                      onPressed: forgotPassword,
+                                      child: Text(
+                                        'Lupa kata sandi?',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: primaryColor,
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -359,6 +405,11 @@ class _LoginPageState extends State<LoginPage> {
                               onFieldSubmitted: (_) => submitAuth(),
                               decoration: InputDecoration(
                                 hintText: 'Minimal 6 karakter',
+                                hintStyle: TextStyle(
+                                  color: secondaryTextColor.withValues(
+                                    alpha: 0.55,
+                                  ),
+                                ),
                                 filled: true,
                                 fillColor: backgroundColor,
                                 suffixIcon: IconButton(
@@ -421,13 +472,19 @@ class _LoginPageState extends State<LoginPage> {
                                 child: Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Text(
-                                      isRegisterMode
-                                          ? 'Buat Akun Mahasiswa'
-                                          : 'Masuk ke BukuKampus',
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w600,
+                                    AnimatedSwitcher(
+                                      duration: const Duration(
+                                        milliseconds: 200,
+                                      ),
+                                      child: Text(
+                                        isRegisterMode
+                                            ? 'Buat Akun'
+                                            : 'Masuk',
+                                        key: ValueKey(isRegisterMode),
+                                        style: const TextStyle(
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
@@ -443,31 +500,39 @@ class _LoginPageState extends State<LoginPage> {
                   ),
                   const SizedBox(height: 16),
 
-                  // Tautan ke Halaman Register
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        'Belum punya akun?',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: secondaryTextColor,
-                        ),
-                      ),
-                      TextButton(
-                        key: const Key('login_register_link'),
-                        onPressed: openRegister,
-                        child: Text(
-                          'Buat akun sekarang!',
+                  // Tautan pindah mode Masuk / Daftar Akun
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: Wrap(
+                      key: ValueKey(isRegisterMode),
+                      alignment: WrapAlignment.center,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          isRegisterMode
+                              ? 'Sudah punya akun?'
+                              : 'Belum punya akun?',
                           style: TextStyle(
                             fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: primaryColor,
+                            color: secondaryTextColor,
                           ),
                         ),
-                      ),
-                    ],
+                        TextButton(
+                          key: const Key('login_register_link'),
+                          onPressed: () => switchToMode(!isRegisterMode),
+                          child: Text(
+                            isRegisterMode
+                                ? 'Masuk sekarang!'
+                                : 'Buat akun sekarang!',
+                            style: TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: primaryColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 24),
                 ],
