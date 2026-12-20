@@ -47,7 +47,7 @@ class _MainShellPageState extends State<MainShellPage> {
           NavigationDestination(
             icon: Icon(Icons.bookmarks_outlined),
             selectedIcon: Icon(Icons.bookmarks),
-            label: 'Bacaan',
+            label: 'Riwayat Bacaan',
           ),
           NavigationDestination(
             icon: Icon(Icons.rate_review_outlined),

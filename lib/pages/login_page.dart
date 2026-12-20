@@ -92,44 +92,35 @@ class _LoginPageState extends State<LoginPage> {
           child: SingleChildScrollView(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: const BoxConstraints(maxWidth: 350),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   // Logo BukuKampus
                   Center(
                     child: Container(
-                      width: 144,
-                      height: 144,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(28),
-                        border: Border.all(color: borderColor),
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(27),
-                        child: Image.asset(
-                          'assets/images/Logo-BukuKampus.png',
-                          fit: BoxFit.contain,
-                        ),
+                      width: 250,
+                      height: 250,
+                      padding: const EdgeInsets.all(4),
+                      child: Image.asset(
+                        'assets/images/Logo-BukuKampus.png',
                       ),
                     ),
                   ),
-                  const SizedBox(height: 24),
 
                   // Judul & Deskripsi
                   Text(
                     'Selamat datang',
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
                       color: textColor,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Siap menambah wawasan hari ini? Masuk atau daftar dengan email kampus untuk menyinkronkan daftar bacaan dan catatan pribadimu.',
+                    'Siap menambah wawasan hari ini? Masuk atau daftar dengan email kampus untuk menyinkronkan daftar bacaanmu.',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 14,

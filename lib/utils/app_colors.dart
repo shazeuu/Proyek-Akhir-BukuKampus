@@ -24,6 +24,8 @@ class AppColors {
   static const Color onMintGreen = Color(0xFF3A5D35);
   static const Color butterYellow = Color(0xFFFEF7C5);
   static const Color onButterYellow = Color(0xFF504349);
+  static const Color error = Color(0xFFBA1A1A);
+  static const Color errorContainer = Color(0xFFFFDAD6);
 
   // Warna Mode Gelap (Material You Pastel)
   static const Color darkPrimary = Color(0xFFFFDDEB);
@@ -48,4 +50,6 @@ class AppColors {
   static const Color darkOnMintGreen = Color(0xFFC8F1BC);
   static const Color darkButterYellow = Color(0xFF423B22);
   static const Color darkOnButterYellow = Color(0xFFFEF7C5);
+  static const Color darkError = Color(0xFFFFB4AB);
+  static const Color darkErrorContainer = Color(0xFF93000A);
 }

@@ -170,7 +170,6 @@ class _CatalogPageState extends State<CatalogPage> {
     final buttonBgColor = isDark
         ? AppColors.darkSurfaceContainerHigh
         : AppColors.surfaceContainerHigh;
-    final syncColor = isDark ? AppColors.darkSyncGreen : AppColors.syncGreen;
     final primaryColor = isDark ? AppColors.darkPrimary : AppColors.primary;
     final textColor = isDark ? AppColors.darkText : AppColors.text;
     final secondaryTextColor =
@@ -189,26 +188,21 @@ class _CatalogPageState extends State<CatalogPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // 1. Header Atas: Ikon BukuKampus, Status Sinkron, Tema, Notifikasi, Logo ITH
+              // 1. Header Atas: Logo BukuKampus, Tema, Notifikasi, Logo ITH
               Row(
                 children: [
                   Expanded(
                     child: Row(
                       children: [
                         Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: AppColors.primaryContainer,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: const Icon(
-                            Icons.menu_book_rounded,
-                            color: AppColors.onPrimaryContainer,
-                            size: 22,
+                          width: 62,
+                          height: 62,
+                          padding: const EdgeInsets.all(1),
+                          child: Image.asset(
+                            'assets/images/Logo-BukuKampus.png',
+                            fit: BoxFit.contain,
                           ),
                         ),
-                        const SizedBox(width: 10),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -225,27 +219,6 @@ class _CatalogPageState extends State<CatalogPage> {
                                 ),
                               ),
                               const SizedBox(height: 2),
-                              Row(
-                                children: [
-                                  Icon(
-                                    Icons.cloud_done_rounded,
-                                    size: 14,
-                                    color: syncColor,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Flexible(
-                                    child: Text(
-                                      'Sinkronisasi aktif',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        color: secondaryTextColor,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
                             ],
                           ),
                         ),
@@ -320,21 +293,18 @@ class _CatalogPageState extends State<CatalogPage> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  // Logo kampus ITHbulat.png berbentuk lingkaran
+                  // Logo kampus ITHbulat.png berbentuk lingkaran memakai CircleAvatar
                   Container(
-                    width: 40,
-                    height: 40,
                     padding: const EdgeInsets.all(2),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       shape: BoxShape.circle,
                       border: Border.all(color: borderColor),
                     ),
-                    child: ClipOval(
-                      child: Image.asset(
-                        'assets/images/ITHbulat.png',
-                        fit: BoxFit.cover,
-                      ),
+                    child: const CircleAvatar(
+                      radius: 17,
+                      backgroundColor: Colors.white,
+                      backgroundImage: AssetImage('assets/images/ITHbulat.png'),
                     ),
                   ),
                 ],
@@ -635,14 +605,12 @@ class _CatalogPageState extends State<CatalogPage> {
                                       ),
                                     ),
                                     const Spacer(),
-                                    ClipRRect(
+                                    LinearProgressIndicator(
+                                      value: progress,
+                                      minHeight: 6,
+                                      backgroundColor: buttonBgColor,
+                                      color: primaryColor,
                                       borderRadius: BorderRadius.circular(8),
-                                      child: LinearProgressIndicator(
-                                        value: progress,
-                                        minHeight: 6,
-                                        backgroundColor: buttonBgColor,
-                                        color: primaryColor,
-                                      ),
                                     ),
                                   ],
                                 ),
