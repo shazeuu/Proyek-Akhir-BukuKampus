@@ -348,63 +348,6 @@ class ReadingListPage extends StatelessWidget {
   }
 }
 
-// Kartu ringkasan jumlah buku untuk masing-masing status bacaan.
-class _StatusSummaryCard extends StatelessWidget {
-  const _StatusSummaryCard({
-    required this.label,
-    required this.count,
-    required this.bgColor,
-    required this.countColor,
-    required this.labelColor,
-  });
-
-  final String label;
-  final int count;
-  final Color bgColor;
-  final Color countColor;
-  final Color labelColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        height: 88,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: bgColor,
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              '$count',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: countColor,
-                height: 1.1,
-              ),
-            ),
-            Text(
-              label,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w500,
-                color: labelColor,
-                height: 1.2,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 // Tombol kapsul untuk memfilter daftar bacaan berdasarkan status.
 class _FilterPillButton extends StatelessWidget {
   const _FilterPillButton({

@@ -2,20 +2,23 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/book.dart';
+import '../models/book_review.dart';
 import '../state/catalog_state.dart';
 import '../state/review_state.dart';
 import '../utils/app_colors.dart';
 
-/// Halaman khusus menulis ulasan buku (dibuka dari Detail Buku atau Baca Buku).
+/// Halaman khusus menulis atau mengedit ulasan buku.
 class WriteReviewPage extends StatefulWidget {
   const WriteReviewPage({
     super.key,
     this.initialBook,
     this.initialChapter,
+    this.editingReview,
   });
 
   final Book? initialBook;
   final String? initialChapter;
+  final BookReview? editingReview;
 
   @override
   State<WriteReviewPage> createState() => _WriteReviewPageState();
@@ -36,12 +39,39 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
 
   String? selectedBookId;
   late String selectedChapter;
+  bool isSubmitting = false;
 
   @override
   void initState() {
     super.initState();
-    selectedBookId = widget.initialBook?.id;
-    selectedChapter = widget.initialChapter ?? chapterOptions[3];
+    final editing = widget.editingReview;
+    if (editing != null) {
+      selectedBookId = editing.bookId;
+      final parsedChapter = _extractChapter(editing.content);
+      selectedChapter = parsedChapter ?? widget.initialChapter ?? chapterOptions[3];
+      contentController.text = _extractBody(editing.content);
+    } else {
+      selectedBookId = widget.initialBook?.id;
+      selectedChapter = widget.initialChapter ?? chapterOptions[3];
+    }
+  }
+
+  String? _extractChapter(String content) {
+    if (content.startsWith('[') && content.contains(']')) {
+      final endIndex = content.indexOf(']');
+      if (endIndex > 1) return content.substring(1, endIndex);
+    }
+    return null;
+  }
+
+  String _extractBody(String content) {
+    if (content.startsWith('[') && content.contains(']')) {
+      final endIndex = content.indexOf(']');
+      if (endIndex > 1 && endIndex + 1 < content.length) {
+        return content.substring(endIndex + 1).trim();
+      }
+    }
+    return content;
   }
 
   @override
@@ -50,9 +80,20 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
     super.dispose();
   }
 
-  // Mengambil daftar pilihan buku dari CatalogState + buku awal jika belum ada.
+  // Mengambil daftar pilihan buku dari CatalogState + buku awal/edit jika belum ada.
   List<Book> getBookOptions(List<Book> catalogBooks) {
     final options = List<Book>.of(catalogBooks);
+    final editing = widget.editingReview;
+    if (editing != null && !options.any((b) => b.id == editing.bookId)) {
+      options.insert(
+        0,
+        Book(
+          id: editing.bookId,
+          title: editing.bookTitle,
+          author: 'Penulis Referensi',
+        ),
+      );
+    }
     final initial = widget.initialBook;
     if (initial != null && !options.any((b) => b.id == initial.id)) {
       options.insert(0, initial);
@@ -60,9 +101,12 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
     return options;
   }
 
-  // Mengambil daftar pilihan bab + bab awal jika dikirim dari halaman Baca Buku.
+  // Mengambil daftar pilihan bab + bab awal/edit jika ada.
   List<String> getChapterOptions() {
     final options = List<String>.of(chapterOptions);
+    if (!options.contains(selectedChapter)) {
+      options.insert(0, selectedChapter);
+    }
     final initial = widget.initialChapter;
     if (initial != null && initial.isNotEmpty && !options.contains(initial)) {
       options.insert(0, initial);
@@ -70,8 +114,9 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
     return options;
   }
 
-  // Menyimpan ulasan ke ReviewState lalu kembali ke halaman sebelumnya.
-  void submitReview(List<Book> bookOptions) {
+  // Menyimpan atau memperbarui ulasan ke ReviewState (SQLite + POST API).
+  Future<void> submitReview(List<Book> bookOptions) async {
+    if (isSubmitting) return;
     if (!(formKey.currentState?.validate() ?? false)) return;
     if (bookOptions.isEmpty) return;
 
@@ -82,15 +127,38 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
 
     final rawContent = contentController.text.trim();
     final fullContent = '[$selectedChapter]\n$rawContent';
+    final editing = widget.editingReview;
 
-    context.read<ReviewState>().addReview(
-          bookId: chosenBook.id,
-          bookTitle: chosenBook.title,
-          content: fullContent,
-        );
+    setState(() => isSubmitting = true);
+    final reviewState = context.read<ReviewState>();
+    final bool synced;
+    if (editing != null) {
+      synced = await reviewState.updateReview(
+        id: editing.id,
+        bookId: chosenBook.id,
+        bookTitle: chosenBook.title,
+        content: fullContent,
+      );
+    } else {
+      synced = await reviewState.addReview(
+        bookId: chosenBook.id,
+        bookTitle: chosenBook.title,
+        content: fullContent,
+      );
+    }
+    if (!mounted) return;
+    setState(() => isSubmitting = false);
+
+    final message = editing != null
+        ? (synced
+            ? 'Perubahan ulasan disimpan dan dikirim ke server.'
+            : 'Offline: perubahan ulasan disimpan sebagai draf lokal.')
+        : (synced
+            ? 'Ulasan berhasil disimpan dan dikirim ke server.'
+            : 'Offline: ulasan disimpan sebagai draf lokal.');
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Ulasan berhasil disimpan.')),
+      SnackBar(content: Text(message)),
     );
     Navigator.pop(context);
   }
@@ -151,7 +219,9 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Tulis Ulasan',
+                      widget.editingReview != null
+                          ? 'Edit Ulasan'
+                          : 'Tulis Ulasan',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
@@ -365,7 +435,8 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
 
                         FilledButton.icon(
                           key: const Key('write_review_submit_button'),
-                          onPressed: () => submitReview(bookOptions),
+                          onPressed:
+                              isSubmitting ? null : () => submitReview(bookOptions),
                           style: FilledButton.styleFrom(
                             backgroundColor: primaryColor,
                             foregroundColor: onPrimaryColor,
@@ -374,10 +445,23 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
                               borderRadius: BorderRadius.circular(28),
                             ),
                           ),
-                          icon: const Icon(Icons.send_rounded, size: 18),
-                          label: const Text(
-                            'Simpan Ulasan',
-                            style: TextStyle(
+                          icon: isSubmitting
+                              ? SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: onPrimaryColor,
+                                  ),
+                                )
+                              : const Icon(Icons.send_rounded, size: 18),
+                          label: Text(
+                            isSubmitting
+                                ? 'Menyimpan...'
+                                : (widget.editingReview != null
+                                    ? 'Simpan Perubahan'
+                                    : 'Simpan Ulasan'),
+                            style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w600,
                             ),

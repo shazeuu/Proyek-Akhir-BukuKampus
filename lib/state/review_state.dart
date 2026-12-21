@@ -1,9 +1,19 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/book_review.dart';
+import '../services/review_api_service.dart';
+import '../storage/local_database.dart';
 
-/// Mengelola daftar catatan ulasan pribadi per buku.
+/// Mengelola daftar catatan ulasan pribadi per buku dengan SQLite offline-first dan REST API.
 class ReviewState extends ChangeNotifier {
+  ReviewState({
+    this._api,
+    this._db,
+  });
+
+  final ReviewApiService? _api;
+  final LocalDatabase? _db;
+
   final List<BookReview> _reviews = [
     BookReview(
       id: 'rev_1',
@@ -23,8 +33,12 @@ class ReviewState extends ChangeNotifier {
     ),
   ];
 
+  bool _isSyncing = false;
+
   List<BookReview> get reviews => List.unmodifiable(_reviews);
   int get totalCount => _reviews.length;
+  int get pendingCount => _reviews.where((r) => !r.isSynced).length;
+  bool get isSyncing => _isSyncing;
 
   List<BookReview> reviewsForBook(String bookId) {
     return List.unmodifiable(
@@ -32,35 +46,160 @@ class ReviewState extends ChangeNotifier {
     );
   }
 
-  void addReview({
+  /// Memuat ulasan yang tersimpan di tabel SQLite `review_drafts`.
+  Future<void> load() async {
+    if (_db == null) return;
+    final saved = await _db.getReviews();
+    if (saved.isNotEmpty) {
+      _reviews
+        ..clear()
+        ..addAll(saved);
+      notifyListeners();
+    }
+  }
+
+  /// Menyimpan ulasan secara lokal terlebih dahulu, lalu mencoba mengirim ke REST API.
+  /// Mengembalikan `true` jika berhasil tersinkron ke server, atau `false` jika tersimpan sebagai draf lokal.
+  Future<bool> addReview({
     required String bookId,
     required String bookTitle,
     required String content,
-  }) {
+  }) async {
     final cleanTitle = bookTitle.trim();
     final cleanContent = content.trim();
-    if (cleanTitle.isEmpty || cleanContent.isEmpty) return;
+    if (cleanTitle.isEmpty || cleanContent.isEmpty) return false;
 
     final now = DateTime.now();
-    _reviews.insert(
-      0,
-      BookReview(
-        id: 'rev_${now.microsecondsSinceEpoch}',
-        bookId: bookId.trim().isEmpty ? 'general' : bookId.trim(),
-        bookTitle: cleanTitle,
-        content: cleanContent,
-        createdAt: now,
-        isSynced: false,
-      ),
+    var draft = BookReview(
+      id: 'rev_${now.microsecondsSinceEpoch}',
+      bookId: bookId.trim().isEmpty ? 'general' : bookId.trim(),
+      bookTitle: cleanTitle,
+      content: cleanContent,
+      createdAt: now,
+      isSynced: false,
     );
+
+    int? rowId;
+    if (_db != null) {
+      rowId = await _db.insertReview(draft);
+      draft = draft.copyWith(id: rowId.toString());
+    }
+
+    _reviews.insert(0, draft);
     notifyListeners();
+
+    if (_api == null) return false;
+
+    try {
+      await _api.postReview(draft);
+      if (rowId != null && _db != null) {
+        await _db.markReviewSynced(rowId);
+      }
+      final idx = _reviews.indexWhere((r) => r.id == draft.id);
+      if (idx != -1) {
+        _reviews[idx] = _reviews[idx].copyWith(isSynced: true);
+      }
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
-  void deleteReview(String id) {
+  /// Mengirim ulang seluruh draf ulasan lokal yang belum tersinkron (`is_synced = 0`).
+  Future<int> syncPendingReviews() async {
+    if (_isSyncing || _api == null || _db == null) return 0;
+
+    _isSyncing = true;
+    notifyListeners();
+
+    var syncedCount = 0;
+    try {
+      final pending = await _db.getPendingReviews();
+      for (final item in pending) {
+        try {
+          await _api.postReview(item);
+          final intId = int.tryParse(item.id);
+          if (intId != null) {
+            await _db.markReviewSynced(intId);
+          }
+          final idx = _reviews.indexWhere((r) => r.id == item.id);
+          if (idx != -1) {
+            _reviews[idx] = _reviews[idx].copyWith(isSynced: true);
+          }
+          syncedCount++;
+        } catch (_) {
+          // Biarkan item tetap berstatus draf lokal agar dapat dicoba lagi.
+        }
+      }
+    } finally {
+      _isSyncing = false;
+      notifyListeners();
+    }
+
+    return syncedCount;
+  }
+
+  /// Memperbarui isi ulasan di memori dan SQLite, lalu mencoba menyinkronkan ke REST API.
+  /// Mengembalikan `true` jika berhasil tersinkron, atau `false` jika tersimpan sebagai draf lokal.
+  Future<bool> updateReview({
+    required String id,
+    required String bookId,
+    required String bookTitle,
+    required String content,
+  }) async {
+    final cleanTitle = bookTitle.trim();
+    final cleanContent = content.trim();
+    if (cleanTitle.isEmpty || cleanContent.isEmpty) return false;
+
+    final idx = _reviews.indexWhere((r) => r.id == id);
+    if (idx == -1) return false;
+
+    final updated = _reviews[idx].copyWith(
+      bookId: bookId.trim().isEmpty ? _reviews[idx].bookId : bookId.trim(),
+      bookTitle: cleanTitle,
+      content: cleanContent,
+      isSynced: false,
+    );
+    _reviews[idx] = updated;
+    notifyListeners();
+
+    final intId = int.tryParse(id);
+    if (_db != null && intId != null) {
+      await _db.updateReview(intId, updated);
+    }
+
+    if (_api == null) return false;
+
+    try {
+      await _api.postReview(updated);
+      if (_db != null && intId != null) {
+        await _db.markReviewSynced(intId);
+      }
+      final currentIdx = _reviews.indexWhere((r) => r.id == id);
+      if (currentIdx != -1) {
+        _reviews[currentIdx] = _reviews[currentIdx].copyWith(isSynced: true);
+      }
+      notifyListeners();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Menghapus ulasan dari daftar memori dan tabel SQLite `review_drafts`.
+  Future<void> deleteReview(String id) async {
     final before = _reviews.length;
     _reviews.removeWhere((r) => r.id == id);
     if (_reviews.length != before) {
       notifyListeners();
+    }
+
+    if (_db != null) {
+      final intId = int.tryParse(id);
+      if (intId != null) {
+        await _db.deleteReviewById(intId);
+      }
     }
   }
 }

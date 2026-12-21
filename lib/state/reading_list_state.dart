@@ -2,12 +2,17 @@ import 'package:flutter/foundation.dart';
 
 import '../models/book.dart';
 import '../models/reading_item.dart';
+import '../storage/local_database.dart';
 
 /// Mengelola daftar bacaan pribadi mahasiswa serta filter status bacaan.
 class ReadingListState extends ChangeNotifier {
+  ReadingListState([this._db]);
+
   static const String statusSemua = 'semua';
 
-  final List<ReadingItem> _items = [
+  final LocalDatabase? _db;
+
+  List<ReadingItem> _items = [
     ReadingItem(
       bookId: 'ol_flutter_apprentice',
       title: 'Flutter Apprentice',
@@ -52,6 +57,14 @@ class ReadingListState extends ChangeNotifier {
     );
   }
 
+  /// Memuat daftar bacaan dari SQLite saat aplikasi dimulai.
+  Future<void> load() async {
+    final db = _db;
+    if (db == null) return;
+    _items = await db.getReadingItems();
+    notifyListeners();
+  }
+
   int countByStatus(String status) {
     return _items.where((item) => item.status == status).length;
   }
@@ -72,35 +85,38 @@ class ReadingListState extends ChangeNotifier {
   /// Menyimpan atau memperbarui buku pada daftar bacaan dengan [status].
   void saveBook(Book book, String status) {
     final idx = _items.indexWhere((item) => item.bookId == book.id);
+    final ReadingItem saved;
     if (idx >= 0) {
-      _items[idx] = _items[idx].copyWith(
+      saved = _items[idx].copyWith(
         status: status,
         updatedAt: DateTime.now(),
         isSynced: false,
       );
+      _items[idx] = saved;
     } else {
-      _items.insert(
-        0,
-        ReadingItem.fromBook(
-          book,
-          status: status,
-          updatedAt: DateTime.now(),
-          isSynced: false,
-        ),
+      saved = ReadingItem.fromBook(
+        book,
+        status: status,
+        updatedAt: DateTime.now(),
+        isSynced: false,
       );
+      _items.insert(0, saved);
     }
     notifyListeners();
+    _db?.upsertReadingItem(saved);
   }
 
   void updateStatus(String bookId, String status) {
     final idx = _items.indexWhere((item) => item.bookId == bookId);
     if (idx < 0 || _items[idx].status == status) return;
-    _items[idx] = _items[idx].copyWith(
+    final updated = _items[idx].copyWith(
       status: status,
       updatedAt: DateTime.now(),
       isSynced: false,
     );
+    _items[idx] = updated;
     notifyListeners();
+    _db?.upsertReadingItem(updated);
   }
 
   void removeBook(String bookId) {
@@ -108,6 +124,7 @@ class ReadingListState extends ChangeNotifier {
     _items.removeWhere((item) => item.bookId == bookId);
     if (_items.length != before) {
       notifyListeners();
+      _db?.deleteReadingItem(bookId);
     }
   }
 
@@ -117,5 +134,6 @@ class ReadingListState extends ChangeNotifier {
     _items.clear();
     _selectedStatus = statusSemua;
     notifyListeners();
+    _db?.clearReadingItems();
   }
 }

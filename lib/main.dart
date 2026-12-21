@@ -4,11 +4,15 @@ import 'package:provider/provider.dart';
 
 import 'auth_gate.dart';
 import 'firebase_options.dart';
+import 'services/open_library_service.dart';
+import 'services/review_api_service.dart';
 import 'state/auth_state.dart';
 import 'state/catalog_state.dart';
 import 'state/reading_list_state.dart';
 import 'state/review_state.dart';
 import 'state/theme_state.dart';
+import 'storage/local_database.dart';
+import 'storage/preferences_storage.dart';
 import 'utils/app_colors.dart';
 
 Future<void> main() async {
@@ -16,21 +20,67 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
-  runApp(const BukuKampusApp());
+  final themeState = ThemeState(PreferencesStorage());
+  final readingListState = ReadingListState(LocalDatabase.instance);
+  final catalogState = CatalogState(
+    api: OpenLibraryService(),
+    db: LocalDatabase.instance,
+  );
+  final reviewState = ReviewState(
+    api: ReviewApiService(),
+    db: LocalDatabase.instance,
+  );
+  await Future.wait([
+    themeState.load(),
+    readingListState.load(),
+    catalogState.loadCached(),
+    reviewState.load(),
+  ]);
+  runApp(
+    BukuKampusApp(
+      themeState: themeState,
+      readingListState: readingListState,
+      catalogState: catalogState,
+      reviewState: reviewState,
+    ),
+  );
 }
 
 class BukuKampusApp extends StatelessWidget {
-  const BukuKampusApp({super.key});
+  const BukuKampusApp({
+    super.key,
+    this.themeState,
+    this.readingListState,
+    this.catalogState,
+    this.reviewState,
+  });
+
+  final ThemeState? themeState;
+  final ReadingListState? readingListState;
+  final CatalogState? catalogState;
+  final ReviewState? reviewState;
 
   @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider(create: (_) => ThemeState()),
+        if (themeState != null)
+          ChangeNotifierProvider.value(value: themeState!)
+        else
+          ChangeNotifierProvider(create: (_) => ThemeState()),
         ChangeNotifierProvider(create: (_) => AuthState()),
-        ChangeNotifierProvider(create: (_) => CatalogState()),
-        ChangeNotifierProvider(create: (_) => ReadingListState()),
-        ChangeNotifierProvider(create: (_) => ReviewState()),
+        if (catalogState != null)
+          ChangeNotifierProvider.value(value: catalogState!)
+        else
+          ChangeNotifierProvider(create: (_) => CatalogState()),
+        if (readingListState != null)
+          ChangeNotifierProvider.value(value: readingListState!)
+        else
+          ChangeNotifierProvider(create: (_) => ReadingListState()),
+        if (reviewState != null)
+          ChangeNotifierProvider.value(value: reviewState!)
+        else
+          ChangeNotifierProvider(create: (_) => ReviewState()),
       ],
       child: Builder(
         builder: (context) {

@@ -10,7 +10,7 @@ void main() {
     await tester.pumpWidget(const BukuKampusApp());
 
     // Awalnya AuthGate menampilkan LoginPage
-    expect(find.text('Selamat datang'), findsOneWidget);
+    expect(find.text('Selamat datang!'), findsOneWidget);
     expect(find.byKey(const Key('login_submit')), findsOneWidget);
 
     // Isi email & kata sandi valid lalu masuk
@@ -30,7 +30,7 @@ void main() {
     // MainShellPage tampil dengan 4 tab navigasi dan katalog buku
     expect(find.byKey(const Key('main_nav_bar')), findsOneWidget);
     expect(find.text('Katalog'), findsOneWidget);
-    expect(find.text('Bacaan'), findsOneWidget);
+    expect(find.text('Riwayat Bacaan'), findsAtLeastNWidgets(1));
     expect(find.text('Ulasan'), findsOneWidget);
     expect(find.text('Profil'), findsOneWidget);
     expect(find.text('Flutter Apprentice'), findsAtLeastNWidgets(1));

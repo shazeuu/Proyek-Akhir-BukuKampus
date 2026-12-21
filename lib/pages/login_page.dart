@@ -430,14 +430,19 @@ class _LoginPageState extends State<LoginPage> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,
                               children: [
-                                Text(
-                                  'Kata Sandi',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w600,
-                                    color: textColor,
+                                Expanded(
+                                  child: Text(
+                                    'Kata Sandi',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: textColor,
+                                    ),
                                   ),
                                 ),
+                                const SizedBox(width: 8),
                                 IgnorePointer(
                                   ignoring: isRegisterMode,
                                   child: AnimatedOpacity(

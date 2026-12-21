@@ -7,6 +7,7 @@ import '../state/catalog_state.dart';
 import '../state/review_state.dart';
 import '../utils/app_colors.dart';
 import 'book_detail_page.dart';
+import 'write_review_page.dart';
 
 /// Tab 3 (atau dibuka dari Bacaanku): Halaman daftar ulasan buku tersimpan.
 class ReviewPage extends StatefulWidget {
@@ -85,6 +86,66 @@ class _ReviewPageState extends State<ReviewPage> {
 
   String formatShortDate(DateTime date) {
     return '${date.day} ${monthNames[date.month - 1]}';
+  }
+
+  // Mengirim ulang seluruh draf ulasan lokal yang belum tersinkron ke server.
+  Future<void> syncReviews(ReviewState state) async {
+    final beforePending = state.pendingCount;
+    final syncedCount = await state.syncPendingReviews();
+    if (!mounted) return;
+
+    String message;
+    if (beforePending == 0) {
+      message = 'Semua ulasan sudah tersinkron.';
+    } else if (syncedCount > 0) {
+      message = '$syncedCount draf ulasan berhasil disinkronkan.';
+    } else {
+      message = 'Gagal menyinkronkan draf. Periksa koneksi internet Anda.';
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  // Membuka halaman edit untuk memperbarui ulasan yang sudah tersimpan.
+  void editReview(BookReview review) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => WriteReviewPage(editingReview: review),
+      ),
+    );
+  }
+
+  // Menampilkan dialog konfirmasi sebelum menghapus ulasan dari SQLite dan daftar.
+  Future<void> confirmDeleteReview(BookReview review) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus Ulasan'),
+        content: Text(
+          'Yakin ingin menghapus ulasan untuk "${review.bookTitle}"?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    await context.read<ReviewState>().deleteReview(review.id);
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Ulasan berhasil dihapus.')),
+    );
   }
 
   Color getBadgeBgColor(int index, bool isDark) {
@@ -170,6 +231,42 @@ class _ReviewPageState extends State<ReviewPage> {
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
                             color: textColor,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      TextButton.icon(
+                        key: const Key('review_sync_button'),
+                        onPressed:
+                            state.isSyncing ? null : () => syncReviews(state),
+                        style: TextButton.styleFrom(
+                          backgroundColor: buttonBgColor,
+                          foregroundColor: primaryColor,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                        ),
+                        icon: state.isSyncing
+                            ? SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: primaryColor,
+                                ),
+                              )
+                            : const Icon(Icons.sync_rounded, size: 18),
+                        label: Text(
+                          state.pendingCount > 0
+                              ? 'Sync (${state.pendingCount})'
+                              : 'Sync',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -308,32 +405,111 @@ class _ReviewPageState extends State<ReviewPage> {
                                     ),
                                     const SizedBox(height: 8),
 
-                                    // Tautan lihat detail buku
-                                    Align(
-                                      alignment: Alignment.centerRight,
-                                      child: TextButton(
-                                        onPressed: () => openBookDetail(
-                                          review,
-                                          catalogBooks,
+                                    // Tautan status sync, tombol hapus, dan detail buku
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 4,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Icon(
+                                              review.isSynced
+                                                  ? Icons.cloud_done_outlined
+                                                  : Icons.cloud_off_outlined,
+                                              size: 14,
+                                              color: review.isSynced
+                                                  ? primaryColor
+                                                  : secondaryTextColor,
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              review.isSynced
+                                                  ? 'Terkirim'
+                                                  : 'Draf lokal',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                color: review.isSynced
+                                                    ? primaryColor
+                                                    : secondaryTextColor,
+                                              ),
+                                            ),
+                                          ],
                                         ),
-                                        style: TextButton.styleFrom(
-                                          foregroundColor: primaryColor,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 4,
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            IconButton(
+                                              tooltip: 'Edit ulasan',
+                                              onPressed: () =>
+                                                  editReview(review),
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              padding: EdgeInsets.zero,
+                                              constraints: const BoxConstraints(
+                                                minWidth: 32,
+                                                minHeight: 32,
+                                              ),
+                                              icon: Icon(
+                                                Icons.edit_outlined,
+                                                size: 19,
+                                                color: primaryColor,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            IconButton(
+                                              tooltip: 'Hapus ulasan',
+                                              onPressed: () =>
+                                                  confirmDeleteReview(review),
+                                              visualDensity:
+                                                  VisualDensity.compact,
+                                              padding: EdgeInsets.zero,
+                                              constraints: const BoxConstraints(
+                                                minWidth: 32,
+                                                minHeight: 32,
+                                              ),
+                                              icon: Icon(
+                                                Icons.delete_outline_rounded,
+                                                size: 20,
+                                                color: secondaryTextColor,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        TextButton(
+                                          onPressed: () => openBookDetail(
+                                            review,
+                                            catalogBooks,
                                           ),
-                                          minimumSize: const Size(0, 32),
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                        child: const Text(
-                                          'Lihat detail buku →',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: primaryColor,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            minimumSize: const Size(0, 32),
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                          ),
+                                          child: const Text(
+                                            'Lihat detail buku →',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                            ),
                                           ),
                                         ),
-                                      ),
+                                      ],
                                     ),
                                   ],
                                 ),

@@ -45,6 +45,9 @@ class _CatalogPageState extends State<CatalogPage> {
     if (preset != null) {
       searchController.text = preset;
     }
+    if (keyword.isNotEmpty) {
+      selectedCategory = 'Semua';
+    }
     context.read<CatalogState>().search(keyword);
     if (keyword.isNotEmpty) {
       context.read<ThemeState>().addSearchHistory(keyword);
@@ -739,120 +742,264 @@ class _CatalogPageState extends State<CatalogPage> {
               // 7. Daftar Buku Katalog (Mode List / Grid, tanpa gambar sampul)
               Consumer2<CatalogState, ReadingListState>(
                 builder: (context, catalog, readingState, child) {
-                  final filteredBooks = selectedCategory == 'Semua'
-                      ? catalog.books
-                      : catalog.books
-                          .where(
-                            (book) => getBookCategory(book) == selectedCategory,
-                          )
-                          .toList();
-
-                  if (filteredBooks.isEmpty) {
-                    return Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(24),
-                      decoration: BoxDecoration(
-                        color: cardColor,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: borderColor),
-                      ),
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.search_off_rounded,
-                            size: 44,
-                            color: secondaryTextColor,
+                  return FutureBuilder<List<Book>>(
+                    future: catalog.searchFuture,
+                    initialData: catalog.books,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            vertical: 32,
+                            horizontal: 24,
                           ),
-                          const SizedBox(height: 8),
-                          Text(
-                            'Buku tidak ditemukan untuk filter atau pencarian ini.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: secondaryTextColor,
-                            ),
+                          decoration: BoxDecoration(
+                            color: cardColor,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: borderColor),
                           ),
-                          const SizedBox(height: 12),
-                          TextButton(
-                            onPressed: () {
-                              selectedCategory = 'Semua';
-                              clearSearch();
-                            },
-                            child: Text(
-                              'Reset Pencarian & Filter',
-                              style: TextStyle(
-                                color: primaryColor,
-                                fontWeight: FontWeight.w600,
+                          child: Column(
+                            children: [
+                              CircularProgressIndicator(color: primaryColor),
+                              const SizedBox(height: 14),
+                              Text(
+                                'Mencari buku di Open Library...',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: secondaryTextColor,
+                                ),
                               ),
+                            ],
+                          ),
+                        );
+                      }
+
+                      if (snapshot.hasError) {
+                        final errorMessage = snapshot.error
+                            .toString()
+                            .replaceFirst('Exception: ', '');
+                        return Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: cardColor,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Column(
+                            children: [
+                              Icon(
+                                Icons.wifi_off_rounded,
+                                size: 44,
+                                color: secondaryTextColor,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                errorMessage,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: secondaryTextColor,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                alignment: WrapAlignment.center,
+                                children: [
+                                  ElevatedButton(
+                                    onPressed: () => runSearch(catalog.query),
+                                    style: ElevatedButton.styleFrom(
+                                      backgroundColor: primaryColor,
+                                      foregroundColor: Colors.white,
+                                    ),
+                                    child: const Text('Coba Lagi'),
+                                  ),
+                                  TextButton(
+                                    onPressed: () {
+                                      selectedCategory = 'Semua';
+                                      clearSearch();
+                                    },
+                                    child: Text(
+                                      'Kembali ke Katalog',
+                                      style: TextStyle(
+                                        color: primaryColor,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+
+                      final sourceBooks = snapshot.data ?? catalog.books;
+                      final filteredBooks = selectedCategory == 'Semua'
+                          ? sourceBooks
+                          : sourceBooks
+                              .where(
+                                (book) =>
+                                    getBookCategory(book) == selectedCategory,
+                              )
+                              .toList();
+
+                      final showCacheBanner =
+                          catalog.isFromCache && catalog.cacheNotice != null;
+
+                      Widget content;
+                      if (filteredBooks.isEmpty) {
+                        content = Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(24),
+                          decoration: BoxDecoration(
+                            color: cardColor,
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: borderColor),
+                          ),
+                          child: Column(
+                            children: [
+                              Icon(
+                                Icons.search_off_rounded,
+                                size: 44,
+                                color: secondaryTextColor,
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Buku tidak ditemukan untuk filter atau pencarian ini.',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  color: secondaryTextColor,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              TextButton(
+                                onPressed: () {
+                                  selectedCategory = 'Semua';
+                                  clearSearch();
+                                },
+                                child: Text(
+                                  'Reset Pencarian & Filter',
+                                  style: TextStyle(
+                                    color: primaryColor,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      } else if (isGrid) {
+                        content = GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: filteredBooks.length,
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            childAspectRatio: 0.98,
+                          ),
+                          itemBuilder: (context, index) {
+                            final book = filteredBooks[index];
+                            final category = getBookCategory(book);
+                            final isSaved =
+                                readingState.findByBookId(book.id) != null;
+                            return _BookGridCard(
+                              book: book,
+                              category: category,
+                              categoryBgColor:
+                                  getCategoryBgColor(category, isDark),
+                              categoryTextColor:
+                                  getCategoryTextColor(category, isDark),
+                              cardColor: cardColor,
+                              borderColor: borderColor,
+                              textColor: textColor,
+                              secondaryTextColor: secondaryTextColor,
+                              primaryColor: primaryColor,
+                              isSaved: isSaved,
+                              onTap: () => openDetail(book),
+                              onBookmarkTap: () =>
+                                  toggleBookmark(book, isSaved),
+                            );
+                          },
+                        );
+                      } else {
+                        content = ListView.separated(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          itemCount: filteredBooks.length,
+                          separatorBuilder: (context, index) =>
+                              const SizedBox(height: 12),
+                          itemBuilder: (context, index) {
+                            final book = filteredBooks[index];
+                            final category = getBookCategory(book);
+                            final isSaved =
+                                readingState.findByBookId(book.id) != null;
+                            return _BookListCard(
+                              book: book,
+                              category: category,
+                              categoryBgColor:
+                                  getCategoryBgColor(category, isDark),
+                              categoryTextColor:
+                                  getCategoryTextColor(category, isDark),
+                              cardColor: cardColor,
+                              borderColor: borderColor,
+                              textColor: textColor,
+                              secondaryTextColor: secondaryTextColor,
+                              primaryColor: primaryColor,
+                              isSaved: isSaved,
+                              onTap: () => openDetail(book),
+                              onBookmarkTap: () =>
+                                  toggleBookmark(book, isSaved),
+                            );
+                          },
+                        );
+                      }
+
+                      if (!showCacheBanner) return content;
+
+                      return Column(
+                        children: [
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: cardColor,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: borderColor),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.offline_pin_outlined,
+                                  size: 18,
+                                  color: primaryColor,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    catalog.cacheNotice!,
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: secondaryTextColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
+                          content,
                         ],
-                      ),
-                    );
-                  }
-
-                  if (isGrid) {
-                    return GridView.builder(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      itemCount: filteredBooks.length,
-                      gridDelegate:
-                          const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        childAspectRatio: 0.98,
-                      ),
-                      itemBuilder: (context, index) {
-                        final book = filteredBooks[index];
-                        final category = getBookCategory(book);
-                        final isSaved =
-                            readingState.findByBookId(book.id) != null;
-                        return _BookGridCard(
-                          book: book,
-                          category: category,
-                          categoryBgColor:
-                              getCategoryBgColor(category, isDark),
-                          categoryTextColor:
-                              getCategoryTextColor(category, isDark),
-                          cardColor: cardColor,
-                          borderColor: borderColor,
-                          textColor: textColor,
-                          secondaryTextColor: secondaryTextColor,
-                          primaryColor: primaryColor,
-                          isSaved: isSaved,
-                          onTap: () => openDetail(book),
-                          onBookmarkTap: () => toggleBookmark(book, isSaved),
-                        );
-                      },
-                    );
-                  }
-
-                  return ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: filteredBooks.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 12),
-                    itemBuilder: (context, index) {
-                      final book = filteredBooks[index];
-                      final category = getBookCategory(book);
-                      final isSaved =
-                          readingState.findByBookId(book.id) != null;
-                      return _BookListCard(
-                        book: book,
-                        category: category,
-                        categoryBgColor: getCategoryBgColor(category, isDark),
-                        categoryTextColor:
-                            getCategoryTextColor(category, isDark),
-                        cardColor: cardColor,
-                        borderColor: borderColor,
-                        textColor: textColor,
-                        secondaryTextColor: secondaryTextColor,
-                        primaryColor: primaryColor,
-                        isSaved: isSaved,
-                        onTap: () => openDetail(book),
-                        onBookmarkTap: () => toggleBookmark(book, isSaved),
                       );
                     },
                   );
