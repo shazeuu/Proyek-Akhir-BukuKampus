@@ -5,10 +5,12 @@ class AuthState extends ChangeNotifier {
   bool _isLoggedIn = false;
   String _email = '';
   String _displayName = '';
+  String _nim = '';
 
   bool get isLoggedIn => _isLoggedIn;
   String get email => _email;
   String get displayName => _displayName;
+  String get nim => _nim;
 
   /// Menghasilkan inisial maksimal 2 huruf untuk avatar profil.
   String get initials {
@@ -33,9 +35,14 @@ class AuthState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void register({required String name, required String email}) {
+  void register({
+    required String name,
+    required String email,
+    String nim = '',
+  }) {
     _displayName = name.trim();
     _email = email.trim();
+    _nim = nim.trim();
     _isLoggedIn = true;
     notifyListeners();
   }
@@ -44,6 +51,7 @@ class AuthState extends ChangeNotifier {
     _isLoggedIn = false;
     _email = '';
     _displayName = '';
+    _nim = '';
     notifyListeners();
   }
 }

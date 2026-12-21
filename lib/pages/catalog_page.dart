@@ -8,11 +8,14 @@ import '../state/reading_list_state.dart';
 import '../state/theme_state.dart';
 import '../utils/app_colors.dart';
 import 'book_detail_page.dart';
+import 'notification_page.dart';
 import 'reading_list_page.dart';
 
 /// Tab 1: Halaman katalog dan pencarian buku referensi kuliah.
 class CatalogPage extends StatefulWidget {
-  const CatalogPage({super.key});
+  const CatalogPage({super.key, this.onOpenReadingHistory});
+
+  final VoidCallback? onOpenReadingHistory;
 
   @override
   State<CatalogPage> createState() => _CatalogPageState();
@@ -66,8 +69,12 @@ class _CatalogPageState extends State<CatalogPage> {
     );
   }
 
-  // Membuka halaman Daftar Bacaan untuk melihat seluruh riwayat bacaan.
+  // Berpindah ke tab Riwayat Bacaan agar navigation bar tetap terlihat.
   void openAllReadingHistory() {
+    if (widget.onOpenReadingHistory != null) {
+      widget.onOpenReadingHistory!();
+      return;
+    }
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -116,28 +123,26 @@ class _CatalogPageState extends State<CatalogPage> {
   Color getCategoryBgColor(String category, bool isDark) {
     switch (category) {
       case 'Basis Data':
-        return isDark ? AppColors.darkLavenderBlush : AppColors.lavenderBlush;
+        return AppColors.lavenderBlush;
       case 'RPL':
-        return isDark ? AppColors.darkPeachCoral : AppColors.peachCoral;
+        return AppColors.peachCoral;
       case 'Jaringan':
-        return isDark ? AppColors.darkMintGreen : AppColors.mintGreen;
+        return AppColors.mintGreen;
       default:
-        return isDark ? AppColors.darkSkyBlue : AppColors.skyBlue;
+        return AppColors.skyBlue;
     }
   }
 
   Color getCategoryTextColor(String category, bool isDark) {
     switch (category) {
       case 'Basis Data':
-        return isDark
-            ? AppColors.darkOnLavenderBlush
-            : AppColors.onLavenderBlush;
+        return AppColors.onLavenderBlush;
       case 'RPL':
-        return isDark ? AppColors.darkOnPeachCoral : AppColors.onPeachCoral;
+        return AppColors.onPeachCoral;
       case 'Jaringan':
-        return isDark ? AppColors.darkOnMintGreen : AppColors.onMintGreen;
+        return AppColors.onMintGreen;
       default:
-        return isDark ? AppColors.darkOnSkyBlue : AppColors.onSkyBlue;
+        return AppColors.onSkyBlue;
     }
   }
 
@@ -175,10 +180,12 @@ class _CatalogPageState extends State<CatalogPage> {
     final secondaryTextColor =
         isDark ? AppColors.darkSecondaryText : AppColors.secondaryText;
     final borderColor = isDark ? AppColors.darkBorder : AppColors.border;
-    final statusBgColor =
-        isDark ? AppColors.darkButterYellow : AppColors.butterYellow;
-    final statusTextColor =
-        isDark ? AppColors.darkOnButterYellow : AppColors.onButterYellow;
+    const statusBgColor = AppColors.butterYellow;
+    const statusTextColor = AppColors.onButterYellow;
+    final chipActiveBgColor =
+        isDark ? AppColors.darkPrimary : AppColors.primaryContainer;
+    final chipActiveTextColor =
+        isDark ? AppColors.darkOnPrimary : AppColors.onPrimaryContainer;
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -195,14 +202,15 @@ class _CatalogPageState extends State<CatalogPage> {
                     child: Row(
                       children: [
                         Container(
-                          width: 62,
-                          height: 62,
+                          width: 42,
+                          height: 42,
                           padding: const EdgeInsets.all(1),
                           child: Image.asset(
                             'assets/images/Logo-BukuKampus.png',
                             fit: BoxFit.contain,
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -256,11 +264,10 @@ class _CatalogPageState extends State<CatalogPage> {
                     child: InkWell(
                       customBorder: const CircleBorder(),
                       onTap: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Belum ada notifikasi pengingat membaca.',
-                            ),
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const NotificationPage(),
                           ),
                         );
                       },
@@ -356,24 +363,6 @@ class _CatalogPageState extends State<CatalogPage> {
                           color: secondaryTextColor,
                         ),
                       ),
-                    Material(
-                      color: AppColors.primaryContainer,
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        key: const Key('catalog_search_button'),
-                        customBorder: const CircleBorder(),
-                        onTap: () => runSearch(),
-                        child: const SizedBox(
-                          width: 38,
-                          height: 38,
-                          child: Icon(
-                            Icons.arrow_forward_rounded,
-                            size: 20,
-                            color: AppColors.onPrimaryContainer,
-                          ),
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -709,7 +698,7 @@ class _CatalogPageState extends State<CatalogPage> {
                     final category = categories[index];
                     final isActive = selectedCategory == category;
                     return Material(
-                      color: isActive ? tabActiveColor : cardColor,
+                      color: isActive ? chipActiveBgColor : cardColor,
                       borderRadius: BorderRadius.circular(20),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(20),
@@ -735,7 +724,7 @@ class _CatalogPageState extends State<CatalogPage> {
                                   ? FontWeight.w700
                                   : FontWeight.w500,
                               color: isActive
-                                  ? tabActiveTextColor
+                                  ? chipActiveTextColor
                                   : secondaryTextColor,
                             ),
                           ),

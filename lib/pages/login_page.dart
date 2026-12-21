@@ -14,6 +14,7 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   final formKey = GlobalKey<FormState>();
   final nameController = TextEditingController();
+  final nimController = TextEditingController();
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
 
@@ -27,6 +28,7 @@ class _LoginPageState extends State<LoginPage> {
     if (isRegisterMode) {
       auth.register(
         name: nameController.text.trim(),
+        nim: nimController.text.trim(),
         email: emailController.text.trim(),
       );
     } else {
@@ -37,6 +39,7 @@ class _LoginPageState extends State<LoginPage> {
   void switchToMode(bool registerMode) {
     formKey.currentState?.reset();
     nameController.clear();
+    nimController.clear();
     emailController.clear();
     passwordController.clear();
     setState(() {
@@ -58,6 +61,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   void dispose() {
     nameController.dispose();
+    nimController.dispose();
     emailController.dispose();
     passwordController.dispose();
     super.dispose();
@@ -235,7 +239,7 @@ class _LoginPageState extends State<LoginPage> {
                                 ],
                               ),
                             ),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 12),
 
                             // Nama Lengkap (muncul halus saat tab Daftar Akun)
                             AnimatedCrossFade(
@@ -272,6 +276,11 @@ class _LoginPageState extends State<LoginPage> {
                                       ),
                                       filled: true,
                                       fillColor: backgroundColor,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 12,
+                                      ),
                                       border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(16),
                                         borderSide:
@@ -298,7 +307,66 @@ class _LoginPageState extends State<LoginPage> {
                                       return null;
                                     },
                                   ),
-                                  const SizedBox(height: 12),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'NIM',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                      color: textColor,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  TextFormField(
+                                    key: const Key('login_nim'),
+                                    controller: nimController,
+                                    keyboardType: TextInputType.number,
+                                    textInputAction: TextInputAction.next,
+                                    decoration: InputDecoration(
+                                      hintText: 'Contoh: 241011061',
+                                      hintStyle: TextStyle(
+                                        color: secondaryTextColor.withValues(
+                                          alpha: 0.55,
+                                        ),
+                                      ),
+                                      filled: true,
+                                      fillColor: backgroundColor,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 12,
+                                      ),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                        borderSide:
+                                            BorderSide(color: borderColor),
+                                      ),
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                        borderSide:
+                                            BorderSide(color: borderColor),
+                                      ),
+                                      focusedBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                        borderSide: BorderSide(
+                                          color: primaryColor,
+                                          width: 2,
+                                        ),
+                                      ),
+                                    ),
+                                    validator: (value) {
+                                      if (!isRegisterMode) return null;
+                                      final text = value?.trim() ?? '';
+                                      if (text.isEmpty) {
+                                        return 'NIM wajib diisi';
+                                      }
+                                      if (int.tryParse(text) == null) {
+                                        return 'NIM harus berupa angka';
+                                      }
+                                      return null;
+                                    },
+                                  ),
+                                  const SizedBox(height: 8),
                                 ],
                               ),
                             ),
@@ -327,6 +395,10 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                                 filled: true,
                                 fillColor: backgroundColor,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
                                 border: OutlineInputBorder(
                                   borderRadius: BorderRadius.circular(16),
                                   borderSide: BorderSide(color: borderColor),
@@ -352,7 +424,7 @@ class _LoginPageState extends State<LoginPage> {
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 8),
 
                             // Label Kata Sandi & Lupa Kata Sandi
                             Row(
@@ -373,6 +445,12 @@ class _LoginPageState extends State<LoginPage> {
                                     opacity: isRegisterMode ? 0 : 1,
                                     child: TextButton(
                                       onPressed: forgotPassword,
+                                      style: TextButton.styleFrom(
+                                        padding: EdgeInsets.zero,
+                                        minimumSize: Size.zero,
+                                        tapTargetSize:
+                                            MaterialTapTargetSize.shrinkWrap,
+                                      ),
                                       child: Text(
                                         'Lupa kata sandi?',
                                         style: TextStyle(
@@ -403,6 +481,10 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                                 filled: true,
                                 fillColor: backgroundColor,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
                                 suffixIcon: IconButton(
                                   onPressed: () {
                                     setState(() {
@@ -443,7 +525,7 @@ class _LoginPageState extends State<LoginPage> {
                                 return null;
                               },
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 16),
 
                             // Tombol Submit
                             SizedBox(

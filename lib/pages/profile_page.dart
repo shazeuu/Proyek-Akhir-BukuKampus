@@ -5,24 +5,47 @@ import '../state/auth_state.dart';
 import '../state/reading_list_state.dart';
 import '../state/review_state.dart';
 import '../state/theme_state.dart';
+import '../utils/app_colors.dart';
+import 'notification_page.dart';
 
 /// Tab 4: Halaman profil mahasiswa, preferensi tampilan, dan logout.
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
-  Future<void> _confirmLogout(BuildContext context) async {
+  // Menghapus seluruh riwayat bacaan secara langsung saat tombol ditekan.
+  void clearReadingHistory(BuildContext context) {
+    final readingList = context.read<ReadingListState>();
+    if (readingList.totalCount == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Riwayat bacaan sudah kosong.'),
+        ),
+      );
+      return;
+    }
+
+    readingList.clearAll();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Seluruh riwayat bacaan berhasil dihapus.'),
+      ),
+    );
+  }
+
+  // Menampilkan dialog konfirmasi sebelum keluar dari akun.
+  Future<void> confirmLogout(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (dialogContext) => AlertDialog(
         title: const Text('Keluar Akun'),
         content: const Text('Apakah Anda yakin ingin keluar dari BukuKampus?'),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
+            onPressed: () => Navigator.pop(dialogContext, false),
             child: const Text('Batal'),
           ),
           FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text('Keluar'),
           ),
         ],
@@ -35,133 +58,432 @@ class ProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final textTheme = Theme.of(context).textTheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final totalBooks =
         context.select<ReadingListState, int>((state) => state.totalCount);
     final totalReviews =
         context.select<ReviewState, int>((state) => state.totalCount);
     final themeState = context.watch<ThemeState>();
 
+    final backgroundColor =
+        isDark ? AppColors.darkBackground : AppColors.background;
+    final cardColor =
+        isDark ? AppColors.darkCardBackground : AppColors.cardBackground;
+    final iconBoxColor =
+        isDark ? AppColors.darkLavenderBlush : AppColors.primaryContainer;
+    final iconBoxFg =
+        isDark ? AppColors.darkOnLavenderBlush : AppColors.onPrimaryContainer;
+    final avatarBg =
+        isDark ? AppColors.darkLavenderBlush : AppColors.lavenderBlush;
+    final avatarFg =
+        isDark ? AppColors.darkOnLavenderBlush : AppColors.onLavenderBlush;
+    final buttonBgColor = isDark
+        ? AppColors.darkSurfaceContainerHigh
+        : AppColors.surfaceContainerHigh;
+    final mintBg = isDark ? AppColors.darkMintGreen : AppColors.mintGreen;
+    final mintText = isDark ? AppColors.darkOnMintGreen : AppColors.onMintGreen;
+    final primaryColor = isDark ? AppColors.darkPrimary : AppColors.primary;
+    final textColor = isDark ? AppColors.darkText : AppColors.text;
+    final secondaryTextColor =
+        isDark ? AppColors.darkSecondaryText : AppColors.secondaryText;
+    final borderColor = isDark ? AppColors.darkBorder : AppColors.border;
+    final errorColor = isDark ? AppColors.darkError : AppColors.error;
+    final errorBgColor =
+        isDark ? AppColors.darkErrorContainer : AppColors.errorContainer;
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil & Pengaturan')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Consumer<AuthState>(
-            builder: (context, auth, child) {
-              return Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Row(
+      backgroundColor: backgroundColor,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            // 1. Header Atas: Ikon Profil, Judul, Tema, Notifikasi, Logo ITH
+            Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: iconBoxColor,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    Icons.person_rounded,
+                    size: 20,
+                    color: iconBoxFg,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      CircleAvatar(
-                        radius: 28,
-                        backgroundColor: scheme.primaryContainer,
-                        child: Text(
-                          auth.initials,
-                          style: textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.bold,
-                            color: scheme.onPrimaryContainer,
-                          ),
+                      Text(
+                        'Profil Saya',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontFamily: 'Poppins',
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          color: textColor,
+                          height: 1.2,
                         ),
                       ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              auth.displayName.isEmpty
-                                  ? 'Mahasiswa ITH'
-                                  : auth.displayName,
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.lock_rounded,
+                            size: 13,
+                            color: primaryColor,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              'Privasi akun terlindungi',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 12,
+                                color: secondaryTextColor,
                               ),
                             ),
-                            Text(
-                              auth.email.isEmpty ? 'Belum masuk' : auth.email,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '$totalBooks Buku • $totalReviews Ulasan Pribadi',
-                              style: textTheme.labelMedium?.copyWith(
-                                color: scheme.primary,
-                              ),
-                            ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-              );
-            },
-          ),
-          const SizedBox(height: 14),
-          Card(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
-                  child: Text(
-                    'Pengaturan Tampilan',
-                    style: textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
+                const SizedBox(width: 8),
+                IconButton(
+                  tooltip: 'Ubah tema terang atau gelap',
+                  onPressed: () => themeState.setDarkMode(!themeState.isDarkMode),
+                  style: IconButton.styleFrom(
+                    backgroundColor: buttonBgColor,
+                    foregroundColor: textColor,
+                    minimumSize: const Size(40, 40),
+                    padding: EdgeInsets.zero,
+                  ),
+                  icon: Icon(
+                    themeState.isDarkMode
+                        ? Icons.light_mode_outlined
+                        : Icons.dark_mode_outlined,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                IconButton(
+                  tooltip: 'Notifikasi',
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const NotificationPage(),
+                      ),
+                    );
+                  },
+                  style: IconButton.styleFrom(
+                    backgroundColor: buttonBgColor,
+                    foregroundColor: textColor,
+                    minimumSize: const Size(40, 40),
+                    padding: EdgeInsets.zero,
+                  ),
+                  icon: Badge(
+                    smallSize: 8,
+                    backgroundColor: primaryColor,
+                    child: const Icon(
+                      Icons.notifications_outlined,
+                      size: 20,
                     ),
                   ),
                 ),
-                SwitchListTile(
-                  key: const Key('profile_dark_mode_switch'),
-                  title: const Text('Mode Gelap'),
-                  subtitle: const Text('Tema Material You gelap / terang'),
-                  value: themeState.isDarkMode,
-                  onChanged: themeState.setDarkMode,
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  key: const Key('profile_grid_view_switch'),
-                  title: const Text('Tampilan Grid'),
-                  subtitle: const Text('Atur tampilan katalog buku (List / Grid)'),
-                  value: themeState.isGridView,
-                  onChanged: themeState.setGridView,
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.all(2),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: borderColor),
+                  ),
+                  child: const CircleAvatar(
+                    radius: 17,
+                    backgroundColor: Colors.white,
+                    backgroundImage: AssetImage('assets/images/ITHbulat.png'),
+                  ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 16),
-          OutlinedButton.icon(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    'Sinkronisasi data cloud akan terhubung di Pertemuan 2 & 3.',
+            const SizedBox(height: 16),
+
+            // 2. Kartu Identitas Mahasiswa
+            Consumer<AuthState>(
+              builder: (context, auth, child) {
+                return Card(
+                  color: cardColor,
+                  elevation: 0,
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: BorderSide(color: borderColor),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 30,
+                          backgroundColor: avatarBg,
+                          child: Text(
+                            auth.initials,
+                            style: TextStyle(
+                              fontFamily: 'Poppins',
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              color: avatarFg,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                auth.displayName.isEmpty
+                                    ? 'Mahasiswa ITH'
+                                    : auth.displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Poppins',
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  color: textColor,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                auth.email.isEmpty ? 'Belum masuk' : auth.email,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Poppins',
+                                  fontSize: 13,
+                                  color: secondaryTextColor,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                'Mahasiswa · Teknik Informatika',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontFamily: 'Poppins',
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                  color: secondaryTextColor,
+                                ),
+                              ),
+                              if (auth.nim.isNotEmpty) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  'NIM ${auth.nim}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: 'Poppins',
+                                    fontSize: 12,
+                                    color: secondaryTextColor,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 20),
+
+            // 3. Bagian "Tampilan & Preferensi"
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
+              child: Text(
+                'Tampilan & Preferensi',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: secondaryTextColor,
+                ),
+              ),
+            ),
+            Card(
+              color: cardColor,
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(color: borderColor),
+              ),
+              child: SwitchListTile(
+                key: const Key('profile_dark_mode_switch'),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
+                secondary: Icon(
+                  Icons.contrast_rounded,
+                  color: primaryColor,
+                ),
+                title: Text(
+                  'Mode Gelap',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
                   ),
                 ),
-              );
-            },
-            icon: const Icon(Icons.cloud_sync_outlined),
-            label: const Text('Sinkronisasi Data'),
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            key: const Key('profile_logout_button'),
-            onPressed: () => _confirmLogout(context),
-            icon: Icon(Icons.logout, color: scheme.error),
-            label: Text(
-              'Keluar',
-              style: TextStyle(color: scheme.error),
+                subtitle: Text(
+                  'Tersimpan otomatis di perangkat',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 13,
+                    color: secondaryTextColor,
+                  ),
+                ),
+                value: themeState.isDarkMode,
+                onChanged: themeState.setDarkMode,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 20),
+
+            // 4. Bagian "Sinkronisasi & Pengingat"
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
+              child: Text(
+                'Sinkronisasi & Pengingat',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: secondaryTextColor,
+                ),
+              ),
+            ),
+            Card(
+              color: cardColor,
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(color: borderColor),
+              ),
+              child: ListTile(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                leading: Icon(
+                  Icons.storage_rounded,
+                  color: secondaryTextColor,
+                ),
+                title: Text(
+                  'Bacaan Offline',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: textColor,
+                  ),
+                ),
+                subtitle: Text(
+                  '$totalBooks buku & $totalReviews catatan tersimpan lokal',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 13,
+                    color: secondaryTextColor,
+                  ),
+                ),
+                trailing: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: mintBg,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    'Aktif',
+                    style: TextStyle(
+                      fontFamily: 'Poppins',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: mintText,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 24),
+
+            // 5. Tombol Hapus Riwayat Bacaan (langsung menghapus seluruh histori)
+            OutlinedButton.icon(
+              key: const Key('profile_clear_history_button'),
+              onPressed: () => clearReadingHistory(context),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: cardColor,
+                foregroundColor: errorColor,
+                minimumSize: const Size(double.infinity, 50),
+                side: BorderSide(color: borderColor),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(28),
+                ),
+              ),
+              icon: const Icon(Icons.delete_sweep_outlined, size: 20),
+              label: const Text(
+                'Hapus Riwayat Bacaan',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // 6. Tombol Keluar dari Akun
+            FilledButton.icon(
+              key: const Key('profile_logout_button'),
+              onPressed: () => confirmLogout(context),
+              style: FilledButton.styleFrom(
+                backgroundColor: errorBgColor,
+                foregroundColor: errorColor,
+                elevation: 0,
+                minimumSize: const Size(double.infinity, 50),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(28),
+                ),
+              ),
+              icon: const Icon(Icons.logout_rounded, size: 20),
+              label: const Text(
+                'Keluar dari Akun',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

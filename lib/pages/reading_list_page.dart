@@ -5,6 +5,7 @@ import '../models/reading_item.dart';
 import '../state/reading_list_state.dart';
 import '../utils/app_colors.dart';
 import 'book_detail_page.dart';
+import 'notification_page.dart';
 import 'review_page.dart';
 
 /// Tab 2: Halaman daftar bacaan pribadi dengan ringkasan dan filter status bacaan.
@@ -163,11 +164,10 @@ class ReadingListPage extends StatelessWidget {
                       IconButton(
                         tooltip: 'Notifikasi',
                         onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Belum ada notifikasi pengingat membaca.',
-                              ),
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => const NotificationPage(),
                             ),
                           );
                         },

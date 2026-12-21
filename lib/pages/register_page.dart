@@ -14,6 +14,7 @@ class RegisterPage extends StatefulWidget {
 class _RegisterPageState extends State<RegisterPage> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _nimController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
@@ -21,6 +22,7 @@ class _RegisterPageState extends State<RegisterPage> {
   @override
   void dispose() {
     _nameController.dispose();
+    _nimController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
@@ -31,6 +33,7 @@ class _RegisterPageState extends State<RegisterPage> {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     context.read<AuthState>().register(
           name: _nameController.text,
+          nim: _nimController.text,
           email: _emailController.text,
         );
     if (Navigator.canPop(context)) {
@@ -68,7 +71,7 @@ class _RegisterPageState extends State<RegisterPage> {
                             color: scheme.onSurfaceVariant,
                           ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
                     TextFormField(
                       key: const Key('register_name'),
                       controller: _nameController,
@@ -84,7 +87,29 @@ class _RegisterPageState extends State<RegisterPage> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
+                    TextFormField(
+                      key: const Key('register_nim'),
+                      controller: _nimController,
+                      keyboardType: TextInputType.number,
+                      textInputAction: TextInputAction.next,
+                      decoration: const InputDecoration(
+                        labelText: 'NIM',
+                        hintText: 'Contoh: 241011061',
+                        prefixIcon: Icon(Icons.badge_outlined),
+                      ),
+                      validator: (value) {
+                        final text = value?.trim() ?? '';
+                        if (text.isEmpty) {
+                          return 'NIM wajib diisi';
+                        }
+                        if (int.tryParse(text) == null) {
+                          return 'NIM harus berupa angka';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 10),
                     TextFormField(
                       key: const Key('register_email'),
                       controller: _emailController,
@@ -102,7 +127,7 @@ class _RegisterPageState extends State<RegisterPage> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
                     TextFormField(
                       key: const Key('register_password'),
                       controller: _passwordController,
@@ -119,7 +144,7 @@ class _RegisterPageState extends State<RegisterPage> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
                     TextFormField(
                       key: const Key('register_confirm_password'),
                       controller: _confirmController,
@@ -137,7 +162,7 @@ class _RegisterPageState extends State<RegisterPage> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 22),
+                    const SizedBox(height: 16),
                     FilledButton(
                       key: const Key('register_submit'),
                       onPressed: _submit,

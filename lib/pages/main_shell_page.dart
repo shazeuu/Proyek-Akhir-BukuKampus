@@ -16,28 +16,33 @@ class MainShellPage extends StatefulWidget {
 class _MainShellPageState extends State<MainShellPage> {
   int _currentIndex = 0;
 
-  static const List<Widget> _pages = [
-    CatalogPage(),
-    ReadingListPage(),
-    ReviewPage(),
-    ProfilePage(),
-  ];
+  // Berpindah tab di NavigationBar tanpa menutup bar bawah.
+  void changeTab(int index) {
+    setState(() {
+      _currentIndex = index;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final pages = [
+      CatalogPage(
+        onOpenReadingHistory: () => changeTab(1),
+      ),
+      const ReadingListPage(),
+      const ReviewPage(),
+      const ProfilePage(),
+    ];
+
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
-        children: _pages,
+        children: pages,
       ),
       bottomNavigationBar: NavigationBar(
         key: const Key('main_nav_bar'),
         selectedIndex: _currentIndex,
-        onDestinationSelected: (index) {
-          setState(() {
-            _currentIndex = index;
-          });
-        },
+        onDestinationSelected: changeTab,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.explore_outlined),

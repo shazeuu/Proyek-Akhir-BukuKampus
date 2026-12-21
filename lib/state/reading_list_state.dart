@@ -110,4 +110,12 @@ class ReadingListState extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// Menghapus seluruh riwayat bacaan yang tersimpan.
+  void clearAll() {
+    if (_items.isEmpty) return;
+    _items.clear();
+    _selectedStatus = statusSemua;
+    notifyListeners();
+  }
 }
