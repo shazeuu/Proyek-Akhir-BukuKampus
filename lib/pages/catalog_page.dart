@@ -97,7 +97,9 @@ class _CatalogPageState extends State<CatalogPage> {
       readingList.saveBook(book, ReadingStatus.inginDibaca);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${book.title} disimpan ke Daftar Bacaan.'),
+          content: Text(
+            '${book.title} disimpan ke Riwayat Bacaan (Ingin Dibaca).',
+          ),
         ),
       );
     }

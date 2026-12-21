@@ -38,10 +38,19 @@ class ReadingListState extends ChangeNotifier {
   ];
 
   String _selectedStatus = statusSemua;
+  final Map<String, int> _lastChapterByBookId = {};
 
   String get selectedStatus => _selectedStatus;
   List<ReadingItem> get allItems => List.unmodifiable(_items);
   int get totalCount => _items.length;
+
+  int getLastChapter(String bookId) => _lastChapterByBookId[bookId] ?? 0;
+
+  void setLastChapter(String bookId, int chapterIndex) {
+    if (_lastChapterByBookId[bookId] == chapterIndex) return;
+    _lastChapterByBookId[bookId] = chapterIndex;
+    notifyListeners();
+  }
 
   List<ReadingItem> get filteredItems {
     if (_selectedStatus == statusSemua) {
@@ -106,6 +115,7 @@ class ReadingListState extends ChangeNotifier {
   void removeBook(String bookId) {
     final before = _items.length;
     _items.removeWhere((item) => item.bookId == bookId);
+    _lastChapterByBookId.remove(bookId);
     if (_items.length != before) {
       notifyListeners();
     }
@@ -113,8 +123,9 @@ class ReadingListState extends ChangeNotifier {
 
   /// Menghapus seluruh riwayat bacaan yang tersimpan.
   void clearAll() {
-    if (_items.isEmpty) return;
+    if (_items.isEmpty && _lastChapterByBookId.isEmpty) return;
     _items.clear();
+    _lastChapterByBookId.clear();
     _selectedStatus = statusSemua;
     notifyListeners();
   }

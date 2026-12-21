@@ -6,25 +6,33 @@ import '../state/reading_list_state.dart';
 import '../state/review_state.dart';
 import '../utils/app_colors.dart';
 
-/// Halaman daftar notifikasi pengingat membaca, referensi baru, dan sinkronisasi.
+/// Halaman notifikasi aktivitas: buku disimpan ke riwayat dan ulasan ditambahkan.
 class NotificationPage extends StatelessWidget {
   const NotificationPage({super.key});
+
+  String formatShortDate(DateTime date) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    return '${date.day} ${months[date.month - 1]}';
+  }
 
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final totalReviews =
-        context.select<ReviewState, int>((state) => state.totalCount);
-    final readingList = context.watch<ReadingListState>().allItems;
-
-    // Mengambil buku yang sedang dibaca untuk isi pengingat membaca.
-    ReadingItem? activeReading;
-    for (final item in readingList) {
-      if (item.status == ReadingStatus.sedangDibaca) {
-        activeReading = item;
-        break;
-      }
-    }
+    final readingItems = context.watch<ReadingListState>().allItems;
+    final reviews = context.watch<ReviewState>().reviews;
 
     final backgroundColor =
         isDark ? AppColors.darkBackground : AppColors.background;
@@ -33,7 +41,6 @@ class NotificationPage extends StatelessWidget {
     final buttonBgColor = isDark
         ? AppColors.darkSurfaceContainerHigh
         : AppColors.surfaceContainerHigh;
-    final primaryColor = isDark ? AppColors.darkPrimary : AppColors.primary;
     final secondaryLabelColor =
         isDark ? AppColors.darkOnSkyBlue : AppColors.onSkyBlue;
     final tertiaryLabelColor =
@@ -43,56 +50,41 @@ class NotificationPage extends StatelessWidget {
         isDark ? AppColors.darkSecondaryText : AppColors.secondaryText;
     final borderColor = isDark ? AppColors.darkBorder : AppColors.border;
 
-    final yellowBg =
-        isDark ? AppColors.darkButterYellow : AppColors.butterYellow;
-    final yellowFg =
-        isDark ? AppColors.darkOnButterYellow : AppColors.onButterYellow;
     final blueBg = isDark ? AppColors.darkSkyBlue : AppColors.skyBlue;
     final blueFg = isDark ? AppColors.darkOnSkyBlue : AppColors.onSkyBlue;
     final greenBg = isDark ? AppColors.darkMintGreen : AppColors.mintGreen;
     final greenFg = isDark ? AppColors.darkOnMintGreen : AppColors.onMintGreen;
 
-    final notifications = [
-      _NotificationItem(
-        category: 'Pengingat Membaca',
-        timeLabel: 'Hari ini',
-        title: activeReading != null
-            ? 'Waktunya lanjutkan ${activeReading.title}'
-            : 'Waktunya lanjutkan Bab 4 Algoritma',
-        description: activeReading != null
-            ? 'Buku ini masih berstatus Sedang Dibaca. Luangkan 15 menit malam ini untuk melanjutkan bacaanmu.'
-            : 'Kamu sudah mencapai 64% pada buku Algoritma & Struktur Data. Luangkan 15 menit malam ini.',
-        icon: Icons.schedule_rounded,
-        iconBgColor: yellowBg,
-        iconColor: yellowFg,
-        categoryColor: primaryColor,
-        highlighted: true,
+    final notifications = <_NotificationItem>[
+      ...readingItems.map(
+        (item) => _NotificationItem(
+          category: 'Riwayat Bacaan',
+          timeLabel: formatShortDate(item.updatedAt),
+          timestamp: item.updatedAt,
+          title: 'Buku disimpan ke Riwayat Bacaan',
+          description:
+              '"${item.title}" telah disimpan ke riwayat bacaan sebagai bacaan offline (${ReadingStatus.labelOf(item.status)}).',
+          icon: Icons.bookmark_added_rounded,
+          iconBgColor: blueBg,
+          iconColor: blueFg,
+          categoryColor: secondaryLabelColor,
+        ),
       ),
-      _NotificationItem(
-        category: 'Referensi Baru',
-        timeLabel: 'Kemarin',
-        title: 'Edisi baru Pengantar Sistem Basis Data',
-        description:
-            'Tersedia di katalog buku dan siap disimpan ke daftar bacaanmu.',
-        icon: Icons.auto_stories_rounded,
-        iconBgColor: blueBg,
-        iconColor: blueFg,
-        categoryColor: secondaryLabelColor,
-        highlighted: false,
+      ...reviews.map(
+        (review) => _NotificationItem(
+          category: 'Ulasan Ditambahkan',
+          timeLabel: formatShortDate(review.createdAt),
+          timestamp: review.createdAt,
+          title: 'Berhasil menambahkan ulasan',
+          description:
+              'Ulasan untuk buku "${review.bookTitle}" berhasil ditambahkan.',
+          icon: Icons.rate_review_rounded,
+          iconBgColor: greenBg,
+          iconColor: greenFg,
+          categoryColor: tertiaryLabelColor,
+        ),
       ),
-      _NotificationItem(
-        category: 'Sinkronisasi Offline',
-        timeLabel: '16 Des',
-        title: '$totalReviews catatan berhasil disinkronkan',
-        description:
-            'Catatan ulasan pribadimu telah diperbarui dan tersimpan aman di cloud.',
-        icon: Icons.cloud_done_rounded,
-        iconBgColor: greenBg,
-        iconColor: greenFg,
-        categoryColor: tertiaryLabelColor,
-        highlighted: false,
-      ),
-    ];
+    ]..sort((a, b) => b.timestamp.compareTo(a.timestamp));
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -134,102 +126,129 @@ class NotificationPage extends StatelessWidget {
               ),
             ),
 
-            // 2. Daftar Kartu Notifikasi
+            // 2. Daftar Kartu Notifikasi Aktivitas
             Expanded(
-              child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-                itemCount: notifications.length,
-                separatorBuilder: (context, index) =>
-                    const SizedBox(height: 12),
-                itemBuilder: (context, index) {
-                  final item = notifications[index];
-
-                  return Card(
-                    color: cardColor,
-                    elevation: 0,
-                    margin: EdgeInsets.zero,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                      side: item.highlighted
-                          ? BorderSide(color: borderColor)
-                          : BorderSide.none,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          CircleAvatar(
-                            radius: 20,
-                            backgroundColor: item.iconBgColor,
-                            child: Icon(
-                              item.icon,
-                              size: 20,
-                              color: item.iconColor,
+              child: notifications.isEmpty
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.notifications_none_rounded,
+                              size: 44,
+                              color: secondaryTextColor,
                             ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Belum ada notifikasi aktivitas.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 14,
+                                color: secondaryTextColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                      itemCount: notifications.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 12),
+                      itemBuilder: (context, index) {
+                        final item = notifications[index];
+
+                        return Card(
+                          color: cardColor,
+                          elevation: 0,
+                          margin: EdgeInsets.zero,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                            side: index == 0
+                                ? BorderSide(color: borderColor)
+                                : BorderSide.none,
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Row(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        item.category,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontFamily: 'Poppins',
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                          color: item.categoryColor,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(
-                                      item.timeLabel,
-                                      style: TextStyle(
-                                        fontFamily: 'Poppins',
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w500,
-                                        color: secondaryTextColor,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  item.title,
-                                  style: TextStyle(
-                                    fontFamily: 'Poppins',
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    color: textColor,
-                                    height: 1.3,
+                                CircleAvatar(
+                                  radius: 20,
+                                  backgroundColor: item.iconBgColor,
+                                  child: Icon(
+                                    item.icon,
+                                    size: 20,
+                                    color: item.iconColor,
                                   ),
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  item.description,
-                                  style: TextStyle(
-                                    fontFamily: 'Poppins',
-                                    fontSize: 13,
-                                    color: secondaryTextColor,
-                                    height: 1.45,
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              item.category,
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontFamily: 'Poppins',
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: item.categoryColor,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            item.timeLabel,
+                                            style: TextStyle(
+                                              fontFamily: 'Poppins',
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w500,
+                                              color: secondaryTextColor,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        item.title,
+                                        style: TextStyle(
+                                          fontFamily: 'Poppins',
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                          color: textColor,
+                                          height: 1.3,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        item.description,
+                                        style: TextStyle(
+                                          fontFamily: 'Poppins',
+                                          fontSize: 13,
+                                          color: secondaryTextColor,
+                                          height: 1.45,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                        ],
-                      ),
+                        );
+                      },
                     ),
-                  );
-                },
-              ),
             ),
           ],
         ),
@@ -243,22 +262,22 @@ class _NotificationItem {
   const _NotificationItem({
     required this.category,
     required this.timeLabel,
+    required this.timestamp,
     required this.title,
     required this.description,
     required this.icon,
     required this.iconBgColor,
     required this.iconColor,
     required this.categoryColor,
-    required this.highlighted,
   });
 
   final String category;
   final String timeLabel;
+  final DateTime timestamp;
   final String title;
   final String description;
   final IconData icon;
   final Color iconBgColor;
   final Color iconColor;
   final Color categoryColor;
-  final bool highlighted;
 }

@@ -6,7 +6,7 @@ import '../models/book_review.dart';
 import '../state/catalog_state.dart';
 import '../state/review_state.dart';
 import '../utils/app_colors.dart';
-import 'book_detail_page.dart';
+import 'read_book_page.dart';
 
 /// Tab 3 (atau dibuka dari Bacaanku): Halaman daftar ulasan buku tersimpan.
 class ReviewPage extends StatefulWidget {
@@ -34,7 +34,7 @@ class _ReviewPageState extends State<ReviewPage> {
     'Des',
   ];
 
-  // Membuka halaman detail buku dari tautan pada kartu ulasan.
+  // Membuka halaman Baca Buku sambil menampilkan ulasan milik pengguna.
   void openBookDetail(BookReview review, List<Book> catalogBooks) {
     Book targetBook = Book(
       id: review.bookId,
@@ -50,7 +50,37 @@ class _ReviewPageState extends State<ReviewPage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => BookDetailPage(book: targetBook),
+        builder: (context) => ReadBookPage(
+          book: targetBook,
+          showUserReviews: true,
+        ),
+      ),
+    );
+  }
+
+  // Menampilkan dialog konfirmasi sebelum menghapus ulasan.
+  void confirmDelete(ReviewState state, BookReview review) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus Ulasan'),
+        content: Text('Hapus ulasan untuk "${review.bookTitle}"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () {
+              state.deleteReview(review.id);
+              Navigator.pop(dialogContext);
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text('Ulasan berhasil dihapus.')),
+              );
+            },
+            child: const Text('Hapus'),
+          ),
+        ],
       ),
     );
   }
@@ -129,6 +159,9 @@ class _ReviewPageState extends State<ReviewPage> {
     final secondaryTextColor =
         isDark ? AppColors.darkSecondaryText : AppColors.secondaryText;
     final borderColor = isDark ? AppColors.darkBorder : AppColors.border;
+    final errorColor = isDark ? AppColors.darkError : AppColors.error;
+    final errorBgColor =
+        isDark ? AppColors.darkErrorContainer : AppColors.errorContainer;
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -308,32 +341,53 @@ class _ReviewPageState extends State<ReviewPage> {
                                     ),
                                     const SizedBox(height: 8),
 
-                                    // Tautan lihat detail buku
-                                    Align(
-                                      alignment: Alignment.centerRight,
-                                      child: TextButton(
-                                        onPressed: () => openBookDetail(
-                                          review,
-                                          catalogBooks,
-                                        ),
-                                        style: TextButton.styleFrom(
-                                          foregroundColor: primaryColor,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 4,
+                                    // Baris aksi: hapus ulasan & lihat detail buku
+                                    Row(
+                                      children: [
+                                        IconButton(
+                                          key: Key(
+                                            'review_delete_${review.id}',
                                           ),
-                                          minimumSize: const Size(0, 32),
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                        child: const Text(
-                                          'Lihat detail buku →',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w600,
+                                          tooltip: 'Hapus ulasan',
+                                          onPressed: () =>
+                                              confirmDelete(state, review),
+                                          style: IconButton.styleFrom(
+                                            backgroundColor: errorBgColor,
+                                            foregroundColor: errorColor,
+                                            minimumSize: const Size(34, 34),
+                                            padding: EdgeInsets.zero,
+                                          ),
+                                          icon: const Icon(
+                                            Icons.delete_outline_rounded,
+                                            size: 16,
                                           ),
                                         ),
-                                      ),
+                                        const Spacer(),
+                                        TextButton(
+                                          onPressed: () => openBookDetail(
+                                            review,
+                                            catalogBooks,
+                                          ),
+                                          style: TextButton.styleFrom(
+                                            foregroundColor: primaryColor,
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            minimumSize: const Size(0, 32),
+                                            tapTargetSize:
+                                                MaterialTapTargetSize
+                                                    .shrinkWrap,
+                                          ),
+                                          child: const Text(
+                                            'Lihat detail buku →',
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),

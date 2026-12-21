@@ -31,7 +31,9 @@ class _MainShellPageState extends State<MainShellPage> {
       ),
       const ReadingListPage(),
       const ReviewPage(),
-      const ProfilePage(),
+      ProfilePage(
+        onOpenReadingList: () => changeTab(1),
+      ),
     ];
 
     return Scaffold(
