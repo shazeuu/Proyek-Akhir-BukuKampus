@@ -7,10 +7,47 @@ import '../state/review_state.dart';
 import '../state/theme_state.dart';
 import '../utils/app_colors.dart';
 import 'notification_page.dart';
+import 'reading_list_page.dart';
 
-/// Tab 4: Halaman profil mahasiswa, preferensi tampilan, dan logout.
+/// Halaman profil mahasiswa, preferensi tampilan, dan logout.
 class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key});
+  const ProfilePage({super.key, this.onOpenReadingList});
+
+  final VoidCallback? onOpenReadingList;
+
+  // Membuka tab Riwayat Bacaan (daftar bacaan offline).
+  void openOfflineReadingList(BuildContext context) {
+    if (onOpenReadingList != null) {
+      onOpenReadingList!();
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ReadingListPage(),
+      ),
+    );
+  }
+
+  // Menghapus seluruh ulasan pribadi secara langsung saat tombol ditekan.
+  void clearAllReviews(BuildContext context) {
+    final reviewState = context.read<ReviewState>();
+    if (reviewState.totalCount == 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Belum ada ulasan untuk dihapus.'),
+        ),
+      );
+      return;
+    }
+
+    reviewState.clearAll();
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Seluruh ulasan berhasil dihapus.'),
+      ),
+    );
+  }
 
   // Menghapus seluruh riwayat bacaan secara langsung saat tombol ditekan.
   void clearReadingHistory(BuildContext context) {
@@ -59,10 +96,11 @@ class ProfilePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final auth = context.watch<AuthState>();
+    final userName = auth.displayName.isEmpty ? 'Mahasiswa' : auth.displayName;
+    final nimText = auth.nim.isEmpty ? 'NIM belum diisi' : 'NIM ${auth.nim}';
     final totalBooks =
         context.select<ReadingListState, int>((state) => state.totalCount);
-    final totalReviews =
-        context.select<ReviewState, int>((state) => state.totalCount);
     final themeState = context.watch<ThemeState>();
 
     final backgroundColor =
@@ -80,8 +118,6 @@ class ProfilePage extends StatelessWidget {
     final buttonBgColor = isDark
         ? AppColors.darkSurfaceContainerHigh
         : AppColors.surfaceContainerHigh;
-    final mintBg = isDark ? AppColors.darkMintGreen : AppColors.mintGreen;
-    final mintText = isDark ? AppColors.darkOnMintGreen : AppColors.onMintGreen;
     final primaryColor = isDark ? AppColors.darkPrimary : AppColors.primary;
     final textColor = isDark ? AppColors.darkText : AppColors.text;
     final secondaryTextColor =
@@ -119,7 +155,7 @@ class ProfilePage extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Profil Saya',
+                        'Halo $userName!',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -134,14 +170,14 @@ class ProfilePage extends StatelessWidget {
                       Row(
                         children: [
                           Icon(
-                            Icons.lock_rounded,
+                            Icons.badge_outlined,
                             size: 13,
                             color: primaryColor,
                           ),
                           const SizedBox(width: 4),
                           Expanded(
                             child: Text(
-                              'Privasi akun terlindungi',
+                              nimText,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -286,19 +322,6 @@ class ProfilePage extends StatelessWidget {
                                   color: secondaryTextColor,
                                 ),
                               ),
-                              if (auth.nim.isNotEmpty) ...[
-                                const SizedBox(height: 2),
-                                Text(
-                                  'NIM ${auth.nim}',
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: 'Poppins',
-                                    fontSize: 12,
-                                    color: secondaryTextColor,
-                                  ),
-                                ),
-                              ],
                             ],
                           ),
                         ),
@@ -386,6 +409,8 @@ class ProfilePage extends StatelessWidget {
                 side: BorderSide(color: borderColor),
               ),
               child: ListTile(
+                key: const Key('profile_offline_reading_tile'),
+                onTap: () => openOfflineReadingList(context),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 8,
@@ -404,30 +429,11 @@ class ProfilePage extends StatelessWidget {
                   ),
                 ),
                 subtitle: Text(
-                  '$totalBooks buku & $totalReviews catatan tersimpan lokal',
+                  '$totalBooks buku tersimpan offline',
                   style: TextStyle(
                     fontFamily: 'Poppins',
                     fontSize: 13,
                     color: secondaryTextColor,
-                  ),
-                ),
-                trailing: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: mintBg,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    'Aktif',
-                    style: TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                      color: mintText,
-                    ),
                   ),
                 ),
               ),
@@ -459,7 +465,32 @@ class ProfilePage extends StatelessWidget {
             ),
             const SizedBox(height: 12),
 
-            // 6. Tombol Keluar dari Akun
+            // 6. Tombol Hapus Semua Ulasan
+            OutlinedButton.icon(
+              key: const Key('profile_clear_reviews_button'),
+              onPressed: () => clearAllReviews(context),
+              style: OutlinedButton.styleFrom(
+                backgroundColor: cardColor,
+                foregroundColor: errorColor,
+                minimumSize: const Size(double.infinity, 50),
+                side: BorderSide(color: borderColor),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(28),
+                ),
+              ),
+              icon: const Icon(Icons.delete_outline_rounded, size: 20),
+              label: const Text(
+                'Hapus Semua Ulasan',
+                style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // 7. Tombol Keluar dari Akun
             FilledButton.icon(
               key: const Key('profile_logout_button'),
               onPressed: () => confirmLogout(context),

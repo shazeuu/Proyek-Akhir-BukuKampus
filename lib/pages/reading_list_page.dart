@@ -4,30 +4,19 @@ import 'package:provider/provider.dart';
 import '../models/reading_item.dart';
 import '../state/reading_list_state.dart';
 import '../utils/app_colors.dart';
-import 'book_detail_page.dart';
 import 'notification_page.dart';
-import 'review_page.dart';
+import 'read_book_page.dart';
 
-/// Tab 2: Halaman daftar bacaan pribadi dengan ringkasan dan filter status bacaan.
+/// Tab 2: Halaman daftar bacaan pribadi dengan filter status bacaan.
 class ReadingListPage extends StatelessWidget {
   const ReadingListPage({super.key});
 
-  // Membuka halaman detail buku dengan mengirim objek Book.
-  void openDetail(BuildContext context, ReadingItem item) {
+  // Membuka halaman Baca Buku (otomatis memperbarui status jika belum Selesai).
+  void openReadBook(BuildContext context, ReadingItem item) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => BookDetailPage(book: item.toBook()),
-      ),
-    );
-  }
-
-  // Membuka halaman catatan/ulasan untuk buku yang sudah selesai dibaca.
-  void openReview(BuildContext context, ReadingItem item) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (context) => ReviewPage(initialBook: item.toBook()),
+        builder: (context) => ReadBookPage(book: item.toBook()),
       ),
     );
   }
@@ -104,7 +93,6 @@ class ReadingListPage extends StatelessWidget {
     final buttonBgColor = isDark
         ? AppColors.darkSurfaceContainerHigh
         : AppColors.surfaceContainerHigh;
-    final syncColor = isDark ? AppColors.darkSyncGreen : AppColors.syncGreen;
     final primaryColor = isDark ? AppColors.darkPrimary : AppColors.primary;
     final textColor = isDark ? AppColors.darkText : AppColors.text;
     final secondaryTextColor =
@@ -291,48 +279,9 @@ class ReadingListPage extends StatelessWidget {
                                   getStatusBgColor(item.status, isDark),
                               statusTextColor:
                                   getStatusTextColor(item.status, isDark),
-                              syncColor: syncColor,
-                              actionBgColor:
-                                  item.status == ReadingStatus.selesai
-                                      ? buttonBgColor
-                                      : tabActiveColor,
-                              actionTextColor:
-                                  item.status == ReadingStatus.selesai
-                                      ? textColor
-                                      : tabActiveTextColor,
                               errorColor: errorColor,
                               errorBgColor: errorBgColor,
-                              onTap: () => openDetail(context, item),
-                              onActionPressed: () {
-                                if (item.status == ReadingStatus.sedangDibaca) {
-                                  state.updateStatus(
-                                    item.bookId,
-                                    ReadingStatus.selesai,
-                                  );
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        '"${item.title}" dipindahkan ke Selesai.',
-                                      ),
-                                    ),
-                                  );
-                                } else if (item.status ==
-                                    ReadingStatus.inginDibaca) {
-                                  state.updateStatus(
-                                    item.bookId,
-                                    ReadingStatus.sedangDibaca,
-                                  );
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        'Mulai membaca "${item.title}".',
-                                      ),
-                                    ),
-                                  );
-                                } else {
-                                  openReview(context, item);
-                                }
-                              },
+                              onTap: () => openReadBook(context, item),
                               onDeletePressed: () =>
                                   confirmDelete(context, state, item),
                             );
@@ -395,7 +344,7 @@ class _FilterPillButton extends StatelessWidget {
   }
 }
 
-// Kartu buku di halaman Bacaanku (tanpa gambar sampul buku).
+// Kartu buku di halaman Riwayat Bacaan (ketuk untuk langsung membaca buku).
 class _ReadingBookCard extends StatelessWidget {
   const _ReadingBookCard({
     required this.item,
@@ -405,13 +354,9 @@ class _ReadingBookCard extends StatelessWidget {
     required this.secondaryTextColor,
     required this.statusBgColor,
     required this.statusTextColor,
-    required this.syncColor,
-    required this.actionBgColor,
-    required this.actionTextColor,
     required this.errorColor,
     required this.errorBgColor,
     required this.onTap,
-    required this.onActionPressed,
     required this.onDeletePressed,
   });
 
@@ -422,34 +367,10 @@ class _ReadingBookCard extends StatelessWidget {
   final Color secondaryTextColor;
   final Color statusBgColor;
   final Color statusTextColor;
-  final Color syncColor;
-  final Color actionBgColor;
-  final Color actionTextColor;
   final Color errorColor;
   final Color errorBgColor;
   final VoidCallback onTap;
-  final VoidCallback onActionPressed;
   final VoidCallback onDeletePressed;
-
-  IconData get actionIcon {
-    if (item.status == ReadingStatus.sedangDibaca) {
-      return Icons.swap_horiz_rounded;
-    }
-    if (item.status == ReadingStatus.inginDibaca) {
-      return Icons.play_arrow_rounded;
-    }
-    return Icons.rate_review_outlined;
-  }
-
-  String get actionLabel {
-    if (item.status == ReadingStatus.sedangDibaca) {
-      return 'Pindah ke Selesai';
-    }
-    if (item.status == ReadingStatus.inginDibaca) {
-      return 'Mulai Baca';
-    }
-    return 'Lihat Catatan';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -469,7 +390,7 @@ class _ReadingBookCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Baris atas: Badge status bacaan & ikon status sinkronisasi
+            // Baris atas: Badge status bacaan & tombol hapus buku
             Row(
               children: [
                 Container(
@@ -491,17 +412,21 @@ class _ReadingBookCard extends StatelessWidget {
                   ),
                 ),
                 const Spacer(),
-                Icon(
-                  item.isSynced
-                      ? Icons.check_circle_outline_rounded
-                      : Icons.cloud_outlined,
-                  size: 18,
-                  color: item.isSynced ? syncColor : secondaryTextColor,
+                IconButton(
+                  tooltip: 'Hapus buku',
+                  onPressed: onDeletePressed,
+                  style: IconButton.styleFrom(
+                    backgroundColor: errorBgColor,
+                    foregroundColor: errorColor,
+                    minimumSize: const Size(36, 36),
+                    padding: EdgeInsets.zero,
+                  ),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
                 ),
               ],
             ),
 
-            // Judul & penulis buku memakai ListTile agar bisa diketuk ke Detail Buku
+            // Judul & penulis buku memakai ListTile yang mengarah langsung ke Baca Buku
             ListTile(
               contentPadding: EdgeInsets.zero,
               onTap: onTap,
@@ -527,49 +452,6 @@ class _ReadingBookCard extends StatelessWidget {
                   ),
                 ),
               ),
-            ),
-
-            const SizedBox(height: 6),
-
-            // Baris bawah: Tombol aksi pindah status/catatan & tombol hapus
-            Row(
-              children: [
-                TextButton.icon(
-                  onPressed: onActionPressed,
-                  style: TextButton.styleFrom(
-                    backgroundColor: actionBgColor,
-                    foregroundColor: actionTextColor,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    minimumSize: const Size(0, 36),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                  ),
-                  icon: Icon(actionIcon, size: 16),
-                  label: Text(
-                    actionLabel,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                IconButton(
-                  tooltip: 'Hapus buku',
-                  onPressed: onDeletePressed,
-                  style: IconButton.styleFrom(
-                    backgroundColor: errorBgColor,
-                    foregroundColor: errorColor,
-                    minimumSize: const Size(38, 38),
-                    padding: EdgeInsets.zero,
-                  ),
-                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                ),
-              ],
             ),
           ],
         ),

@@ -6,7 +6,7 @@ import '../models/book_review.dart';
 import '../state/catalog_state.dart';
 import '../state/review_state.dart';
 import '../utils/app_colors.dart';
-import 'book_detail_page.dart';
+import 'read_book_page.dart';
 import 'write_review_page.dart';
 
 /// Tab 3 (atau dibuka dari Bacaanku): Halaman daftar ulasan buku tersimpan.
@@ -35,7 +35,7 @@ class _ReviewPageState extends State<ReviewPage> {
     'Des',
   ];
 
-  // Membuka halaman detail buku dari tautan pada kartu ulasan.
+  // Membuka halaman Baca Buku sambil menampilkan ulasan milik pengguna.
   void openBookDetail(BookReview review, List<Book> catalogBooks) {
     Book targetBook = Book(
       id: review.bookId,
@@ -51,7 +51,10 @@ class _ReviewPageState extends State<ReviewPage> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => BookDetailPage(book: targetBook),
+        builder: (context) => ReadBookPage(
+          book: targetBook,
+          showUserReviews: true,
+        ),
       ),
     );
   }
@@ -190,6 +193,9 @@ class _ReviewPageState extends State<ReviewPage> {
     final secondaryTextColor =
         isDark ? AppColors.darkSecondaryText : AppColors.secondaryText;
     final borderColor = isDark ? AppColors.darkBorder : AppColors.border;
+    final errorColor = isDark ? AppColors.darkError : AppColors.error;
+    final errorBgColor =
+        isDark ? AppColors.darkErrorContainer : AppColors.errorContainer;
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -405,7 +411,7 @@ class _ReviewPageState extends State<ReviewPage> {
                                     ),
                                     const SizedBox(height: 8),
 
-                                    // Tautan status sync, tombol hapus, dan detail buku
+                                    // Status sinkronisasi, aksi edit/hapus, dan tautan baca buku
                                     Wrap(
                                       spacing: 8,
                                       runSpacing: 4,
@@ -443,49 +449,42 @@ class _ReviewPageState extends State<ReviewPage> {
                                     ),
                                     const SizedBox(height: 6),
                                     Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
                                       children: [
-                                        Row(
-                                          mainAxisSize: MainAxisSize.min,
-                                          children: [
-                                            IconButton(
-                                              tooltip: 'Edit ulasan',
-                                              onPressed: () =>
-                                                  editReview(review),
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                              padding: EdgeInsets.zero,
-                                              constraints: const BoxConstraints(
-                                                minWidth: 32,
-                                                minHeight: 32,
-                                              ),
-                                              icon: Icon(
-                                                Icons.edit_outlined,
-                                                size: 19,
-                                                color: primaryColor,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 4),
-                                            IconButton(
-                                              tooltip: 'Hapus ulasan',
-                                              onPressed: () =>
-                                                  confirmDeleteReview(review),
-                                              visualDensity:
-                                                  VisualDensity.compact,
-                                              padding: EdgeInsets.zero,
-                                              constraints: const BoxConstraints(
-                                                minWidth: 32,
-                                                minHeight: 32,
-                                              ),
-                                              icon: Icon(
-                                                Icons.delete_outline_rounded,
-                                                size: 20,
-                                                color: secondaryTextColor,
-                                              ),
-                                            ),
-                                          ],
+                                        IconButton(
+                                          key: Key('review_edit_${review.id}'),
+                                          tooltip: 'Edit ulasan',
+                                          onPressed: () => editReview(review),
+                                          style: IconButton.styleFrom(
+                                            backgroundColor: buttonBgColor,
+                                            foregroundColor: primaryColor,
+                                            minimumSize: const Size(34, 34),
+                                            padding: EdgeInsets.zero,
+                                          ),
+                                          icon: const Icon(
+                                            Icons.edit_outlined,
+                                            size: 16,
+                                          ),
                                         ),
+                                        const SizedBox(width: 8),
+                                        IconButton(
+                                          key: Key(
+                                            'review_delete_${review.id}',
+                                          ),
+                                          tooltip: 'Hapus ulasan',
+                                          onPressed: () =>
+                                              confirmDeleteReview(review),
+                                          style: IconButton.styleFrom(
+                                            backgroundColor: errorBgColor,
+                                            foregroundColor: errorColor,
+                                            minimumSize: const Size(34, 34),
+                                            padding: EdgeInsets.zero,
+                                          ),
+                                          icon: const Icon(
+                                            Icons.delete_outline_rounded,
+                                            size: 16,
+                                          ),
+                                        ),
+                                        const Spacer(),
                                         TextButton(
                                           onPressed: () => openBookDetail(
                                             review,

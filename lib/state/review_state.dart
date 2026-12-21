@@ -202,4 +202,12 @@ class ReviewState extends ChangeNotifier {
       }
     }
   }
+
+  /// Menghapus seluruh ulasan pribadi yang tersimpan.
+  void clearAll() {
+    if (_reviews.isEmpty) return;
+    _reviews.clear();
+    notifyListeners();
+    _db?.clearReviews();
+  }
 }

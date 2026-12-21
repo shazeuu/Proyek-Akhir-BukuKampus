@@ -2,17 +2,26 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/book.dart';
+import '../models/book_review.dart';
 import '../models/reading_item.dart';
 import '../state/reading_list_state.dart';
+import '../state/review_state.dart';
 import '../state/theme_state.dart';
 import '../utils/app_colors.dart';
 import 'write_review_page.dart';
 
 /// Halaman baca buku yang disesuaikan dengan tampilan Stitch dan modul 2-12.
 class ReadBookPage extends StatefulWidget {
-  const ReadBookPage({super.key, required this.book});
+  const ReadBookPage({
+    super.key,
+    required this.book,
+    this.restartFromBeginning = false,
+    this.showUserReviews = false,
+  });
 
   final Book book;
+  final bool restartFromBeginning;
+  final bool showUserReviews;
 
   @override
   State<ReadBookPage> createState() => _ReadBookPageState();
@@ -36,8 +45,6 @@ class _ReadBookPageState extends State<ReadBookPage> {
         'Algoritma adalah urutan langkah logis yang disusun secara sistematis untuk menyelesaikan suatu masalah komputasi. Setiap langkah harus jelas, terukur, dan dapat dijalankan dalam waktu terbatas.',
         'Sebelum menulis kode program, mahasiswa dianjurkan merancang alur penyelesaian terlebih dahulu menggunakan pseudocode atau diagram alir agar logika mudah ditelusuri.',
       ],
-      summary:
-          'Algoritma yang baik bersifat benar (menghasilkan keluaran sesuai), jelas (tidak ambigu), dan berhenti setelah jumlah langkah yang terbatas.',
       closingParagraph:
           'Pemahaman dasar algoritma akan membantu kita memilih struktur data dan strategi penyelesaian yang tepat pada bab-bab berikutnya.',
     ),
@@ -54,8 +61,6 @@ class _ReadBookPageState extends State<ReadBookPage> {
         'Kompleksitas waktu mengukur bagaimana jumlah operasi suatu algoritma bertambah seiring membesarnya ukuran masukan. Notasi Big-O digunakan untuk menggambarkan batas atas pertumbuhan tersebut.',
         'Algoritma dengan kompleksitas O(1) atau O(log n) jauh lebih efisien untuk data berskala besar dibandingkan O(n²) yang biasanya muncul pada perulangan bersarang.',
       ],
-      summary:
-          'Gunakan notasi Big-O untuk membandingkan efisiensi dua algoritma secara objektif tanpa bergantung pada kecepatan perangkat keras.',
       closingParagraph:
           'Dengan menganalisis kompleksitas sejak tahap perancangan, kita dapat menghindari hambatan performa ketika aplikasi mulai menangani data dalam jumlah besar.',
     ),
@@ -72,8 +77,6 @@ class _ReadBookPageState extends State<ReadBookPage> {
         'Rekursi terjadi ketika sebuah fungsi memanggil dirinya sendiri untuk menyelesaikan sub-masalah yang lebih kecil. Setiap fungsi rekursif wajib memiliki base case agar pemanggilan dapat berhenti.',
         'Strategi Divide and Conquer memecah masalah besar menjadi beberapa bagian kecil, menyelesaikan masing-masing bagian, lalu menggabungkan hasilnya seperti pada Merge Sort dan Binary Search.',
       ],
-      summary:
-          'Pastikan setiap fungsi rekursif memiliki kondisi berhenti (base case) dan setiap pemanggilan bergerak mendekati kondisi tersebut.',
       closingParagraph:
           'Penerapan rekursi yang tepat membuat solusi terlihat ringkas dan mudah dibaca, terutama saat mengolah struktur data bercabang seperti pohon dan graf.',
     ),
@@ -90,8 +93,6 @@ class _ReadBookPageState extends State<ReadBookPage> {
         'Dalam perancangan algoritma yang efisien, pemilihan struktur data menentukan seberapa cepat operasi penyisipan, pencarian, dan penghapusan dapat dijalankan. Dua struktur data linear yang paling mendasar adalah tumpukan (Stack) dan antrean (Queue).',
         'Stack bekerja dengan prinsip LIFO (Last-In, First-Out), di mana elemen yang terakhir dimasukkan ke dalam tumpukan akan menjadi elemen pertama yang dikeluarkan. Operasi utamanya meliputi push untuk menambah data di puncak tumpukan dan pop untuk mengambil data teratas.',
       ],
-      summary:
-          'Gunakan Stack untuk fitur undo/redo atau pelacakan pemanggilan fungsi rekursif, dan gunakan Queue (FIFO) untuk penjadwalan tugas serta penelusuran graf berbasis BFS.',
       closingParagraph:
           'Sebaliknya, Queue menerapkan prinsip FIFO (First-In, First-Out). Elemen baru selalu masuk melalui bagian belakang (rear) dengan operasi enqueue, sedangkan pengeluaran elemen dilakukan dari bagian depan (front) melalui operasi dequeue.',
     ),
@@ -101,24 +102,49 @@ class _ReadBookPageState extends State<ReadBookPage> {
       reviewLabel: 'Bab 5 • Graf & Pohon',
       eyebrow: 'Bab 5 · Halaman 106',
       title: 'Graf, BFS, DFS, dan Pohon Rentang',
-      pageText: 'Hal. 106 dari 128 · 83%',
-      bottomIndicator: 'Bab 5 · 106/128',
-      progress: 0.83,
+      pageText: 'Hal. 128 dari 128 · 100%',
+      bottomIndicator: 'Bab 5 · 128/128',
+      progress: 1.0,
       paragraphs: [
         'Pohon (Tree) adalah struktur data hierarkis yang terdiri atas simpul akar (root) dan simpul anak (child). Sementara itu, graf (Graph) lebih umum karena memungkinkan hubungan bebas antar simpul melalui sisi (edge).',
         'Dua teknik penelusuran graf yang paling sering digunakan adalah Breadth-First Search (BFS) yang memanfaatkan Queue dan Depth-First Search (DFS) yang memanfaatkan Stack atau rekursi.',
       ],
-      summary:
-          'Pilih BFS untuk mencari lintasan terpendek pada graf tak berbobot, dan gunakan DFS saat ingin menelusuri seluruh jalur hingga kedalaman tertentu.',
       closingParagraph:
           'Graf dan pohon banyak dipakai pada aplikasi nyata seperti pemetaan rute, sistem file, hingga struktur widget pada pengembangan aplikasi mobile.',
     ),
   ];
 
-  // Default membuka Bab 4 sesuai tampilan desain.
-  int currentChapterIndex = 3;
+  // Indeks bab aktif (diambil dari progres terakhir buku).
+  int currentChapterIndex = 0;
   // Pilihan ukuran teks: 14 (A-), 16 (Normal), 18 (A+).
   double selectedFontSize = 16;
+
+  @override
+  void initState() {
+    super.initState();
+    final readingState = context.read<ReadingListState>();
+    currentChapterIndex = widget.restartFromBeginning
+        ? 0
+        : readingState
+            .getLastChapter(widget.book.id)
+            .clamp(0, chapters.length - 1);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final state = context.read<ReadingListState>();
+      final existing = state.findByBookId(widget.book.id);
+      if (widget.restartFromBeginning) {
+        state.setLastChapter(widget.book.id, 0);
+        state.saveBook(widget.book, ReadingStatus.sedangDibaca);
+      } else if (existing?.status == ReadingStatus.selesai) {
+        return;
+      } else if (currentChapterIndex == chapters.length - 1) {
+        state.saveBook(widget.book, ReadingStatus.selesai);
+      } else {
+        state.saveBook(widget.book, ReadingStatus.sedangDibaca);
+      }
+    });
+  }
 
   @override
   void dispose() {
@@ -126,13 +152,32 @@ class _ReadBookPageState extends State<ReadBookPage> {
     super.dispose();
   }
 
-  // Mengubah bab aktif lalu menggulir bacaan kembali ke atas.
+  // Mengubah bab aktif, menyimpan progres, lalu otomatis Selesai di bab terakhir.
   void selectChapter(int index) {
     setState(() {
       currentChapterIndex = index;
     });
     if (scrollController.hasClients) {
       scrollController.jumpTo(0);
+    }
+
+    final readingState = context.read<ReadingListState>();
+    readingState.setLastChapter(widget.book.id, index);
+
+    if (index == chapters.length - 1) {
+      final wasFinished =
+          readingState.findByBookId(widget.book.id)?.status ==
+              ReadingStatus.selesai;
+      readingState.saveBook(widget.book, ReadingStatus.selesai);
+      if (!wasFinished) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Selamat! "${widget.book.title}" selesai dibaca dan dipindahkan ke Selesai.',
+            ),
+          ),
+        );
+      }
     }
   }
 
@@ -177,6 +222,168 @@ class _ReadBookPageState extends State<ReadBookPage> {
     );
   }
 
+  // Memisahkan label bab (jika berformat [Bab ...]) dari isi ulasan.
+  String extractReviewChapter(String content) {
+    if (content.startsWith('[') && content.contains(']')) {
+      final endIndex = content.indexOf(']');
+      if (endIndex > 1) {
+        return content.substring(1, endIndex);
+      }
+    }
+    return 'Ulasan Saya';
+  }
+
+  String extractReviewBody(String content) {
+    if (content.startsWith('[') && content.contains(']')) {
+      final endIndex = content.indexOf(']');
+      if (endIndex > 1 && endIndex + 1 < content.length) {
+        return content.substring(endIndex + 1).trim();
+      }
+    }
+    return content;
+  }
+
+  String formatShortDate(DateTime date) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'Mei',
+      'Jun',
+      'Jul',
+      'Agu',
+      'Sep',
+      'Okt',
+      'Nov',
+      'Des',
+    ];
+    return '${date.day} ${months[date.month - 1]}';
+  }
+
+  // Menampilkan daftar ulasan pengguna untuk buku ini.
+  Widget buildUserReviewsSection({
+    required List<BookReview> bookReviews,
+    required Color cardColor,
+    required Color borderColor,
+    required Color badgeBg,
+    required Color badgeFg,
+    required Color textColor,
+    required Color secondaryTextColor,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Ulasan Saya pada Buku Ini',
+            style: TextStyle(
+              fontFamily: 'Poppins',
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: textColor,
+            ),
+          ),
+          const SizedBox(height: 8),
+          if (bookReviews.isEmpty)
+            Card(
+              color: cardColor,
+              elevation: 0,
+              margin: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: borderColor),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text(
+                  'Belum ada ulasan untuk buku ini.',
+                  style: TextStyle(
+                    fontFamily: 'Poppins',
+                    fontSize: 13,
+                    color: secondaryTextColor,
+                  ),
+                ),
+              ),
+            )
+          else
+            ...bookReviews.map(
+              (review) => Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Card(
+                  color: cardColor,
+                  elevation: 0,
+                  margin: EdgeInsets.zero,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                    side: BorderSide(color: borderColor),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: badgeBg,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    extractReviewChapter(review.content),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontFamily: 'Poppins',
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: badgeFg,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              formatShortDate(review.createdAt),
+                              style: TextStyle(
+                                fontFamily: 'Poppins',
+                                fontSize: 11,
+                                color: secondaryTextColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          extractReviewBody(review.content),
+                          style: TextStyle(
+                            fontFamily: 'Poppins',
+                            fontSize: 13,
+                            color: textColor,
+                            height: 1.45,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -184,6 +391,13 @@ class _ReadBookPageState extends State<ReadBookPage> {
     final savedItem = context.select<ReadingListState, ReadingItem?>(
       (state) => state.findByBookId(widget.book.id),
     );
+    final bookReviews = context
+        .watch<ReviewState>()
+        .reviews
+        .where(
+          (r) => r.bookId == widget.book.id || r.bookTitle == widget.book.title,
+        )
+        .toList();
     final isBookmarked = savedItem != null;
     final chapter = chapters[currentChapterIndex];
 
@@ -204,6 +418,11 @@ class _ReadBookPageState extends State<ReadBookPage> {
         isDark ? AppColors.darkButterYellow : AppColors.butterYellow;
     final statusTextColor =
         isDark ? AppColors.darkOnButterYellow : AppColors.onButterYellow;
+    final doneBgColor = isDark ? AppColors.darkMintGreen : AppColors.mintGreen;
+    final doneTextColor =
+        isDark ? AppColors.darkOnMintGreen : AppColors.onMintGreen;
+    final isFinished = savedItem?.status == ReadingStatus.selesai ||
+        currentChapterIndex == chapters.length - 1;
     final primaryColor = isDark ? AppColors.darkPrimary : AppColors.primary;
     final onPrimaryColor =
         isDark ? AppColors.darkOnPrimary : AppColors.onPrimary;
@@ -481,16 +700,16 @@ class _ReadBookPageState extends State<ReadBookPage> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: statusBgColor,
+                          color: isFinished ? doneBgColor : statusBgColor,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          'Sedang Dibaca',
+                          isFinished ? 'Selesai' : 'Sedang Dibaca',
                           style: TextStyle(
                             fontFamily: 'Poppins',
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: statusTextColor,
+                            color: isFinished ? doneTextColor : statusTextColor,
                           ),
                         ),
                       ),
@@ -553,54 +772,6 @@ class _ReadBookPageState extends State<ReadBookPage> {
                     ),
                   ),
 
-                  // Kartu Ringkasan Konsep
-                  Card(
-                    color: cardColor,
-                    elevation: 0,
-                    margin: const EdgeInsets.only(bottom: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                      side: BorderSide(color: borderColor),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.lightbulb_rounded,
-                                size: 18,
-                                color: primaryColor,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                'Ringkasan Konsep',
-                                style: TextStyle(
-                                  fontFamily: 'Poppins',
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                  color: textColor,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            chapter.summary,
-                            style: TextStyle(
-                              fontFamily: 'Poppins',
-                              fontSize: selectedFontSize - 1,
-                              color: secondaryTextColor,
-                              height: 1.5,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-
                   Text(
                     chapter.closingParagraph,
                     style: TextStyle(
@@ -634,6 +805,20 @@ class _ReadBookPageState extends State<ReadBookPage> {
                       ),
                     ),
                   ),
+
+                  // Menampilkan ulasan milik pengguna di bawah halaman baca
+                  if (bookReviews.isNotEmpty || widget.showUserReviews) ...[
+                    const SizedBox(height: 20),
+                    buildUserReviewsSection(
+                      bookReviews: bookReviews,
+                      cardColor: cardColor,
+                      borderColor: borderColor,
+                      badgeBg: tabActiveColor,
+                      badgeFg: tabActiveTextColor,
+                      textColor: textColor,
+                      secondaryTextColor: secondaryTextColor,
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -653,34 +838,33 @@ class _ReadBookPageState extends State<ReadBookPage> {
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             child: Row(
               children: [
-                TextButton.icon(
-                  key: const Key('read_prev_chapter'),
-                  onPressed: hasPrevious ? goToPreviousChapter : null,
-                  style: TextButton.styleFrom(
-                    backgroundColor: buttonBgColor,
-                    foregroundColor: textColor,
-                    disabledBackgroundColor: cardColor,
-                    disabledForegroundColor: secondaryTextColor,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 10,
+                if (hasPrevious)
+                  TextButton.icon(
+                    key: const Key('read_prev_chapter'),
+                    onPressed: goToPreviousChapter,
+                    style: TextButton.styleFrom(
+                      backgroundColor: buttonBgColor,
+                      foregroundColor: textColor,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(24),
+                      ),
                     ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(24),
+                    icon: const Icon(Icons.chevron_left_rounded, size: 18),
+                    label: Text(
+                      chapters[currentChapterIndex - 1].shortLabel,
+                      style: const TextStyle(
+                        fontFamily: 'Poppins',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  icon: const Icon(Icons.chevron_left_rounded, size: 18),
-                  label: Text(
-                    hasPrevious
-                        ? chapters[currentChapterIndex - 1].shortLabel
-                        : 'Awal',
-                    style: const TextStyle(
-                      fontFamily: 'Poppins',
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
+                  )
+                else
+                  const SizedBox(width: 84),
                 Expanded(
                   child: Text(
                     chapter.bottomIndicator,
@@ -697,12 +881,12 @@ class _ReadBookPageState extends State<ReadBookPage> {
                 ),
                 FilledButton(
                   key: const Key('read_next_chapter'),
-                  onPressed: hasNext ? goToNextChapter : null,
+                  onPressed: hasNext
+                      ? goToNextChapter
+                      : () => Navigator.pop(context),
                   style: FilledButton.styleFrom(
                     backgroundColor: primaryColor,
                     foregroundColor: onPrimaryColor,
-                    disabledBackgroundColor: cardColor,
-                    disabledForegroundColor: secondaryTextColor,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
                       vertical: 10,
@@ -717,7 +901,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                       Text(
                         hasNext
                             ? chapters[currentChapterIndex + 1].shortLabel
-                            : 'Akhir',
+                            : 'Selesai',
                         style: const TextStyle(
                           fontFamily: 'Poppins',
                           fontSize: 13,
@@ -725,7 +909,12 @@ class _ReadBookPageState extends State<ReadBookPage> {
                         ),
                       ),
                       const SizedBox(width: 4),
-                      const Icon(Icons.chevron_right_rounded, size: 18),
+                      Icon(
+                        hasNext
+                            ? Icons.chevron_right_rounded
+                            : Icons.check_rounded,
+                        size: 18,
+                      ),
                     ],
                   ),
                 ),
@@ -750,7 +939,6 @@ class _BookChapter {
     required this.bottomIndicator,
     required this.progress,
     required this.paragraphs,
-    required this.summary,
     required this.closingParagraph,
   });
 
@@ -763,7 +951,6 @@ class _BookChapter {
   final String bottomIndicator;
   final double progress;
   final List<String> paragraphs;
-  final String summary;
   final String closingParagraph;
 }
 

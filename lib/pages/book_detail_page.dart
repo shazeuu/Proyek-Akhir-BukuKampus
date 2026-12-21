@@ -19,23 +19,27 @@ class BookDetailPage extends StatefulWidget {
 }
 
 class _BookDetailPageState extends State<BookDetailPage> {
-  late String selectedStatus;
-
-  @override
-  void initState() {
-    super.initState();
-    final existing =
-        context.read<ReadingListState>().findByBookId(widget.book.id);
-    selectedStatus = existing?.status ?? ReadingStatus.inginDibaca;
-  }
-
-  // Menyimpan atau memperbarui status daftar bacaan buku.
-  void saveReadingStatus() {
-    context.read<ReadingListState>().saveBook(widget.book, selectedStatus);
+  // Memperbarui status bacaan secara langsung di ReadingListState.
+  void updateStatus(String status) {
+    context.read<ReadingListState>().saveBook(widget.book, status);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Disimpan sebagai "${ReadingStatus.labelOf(selectedStatus)}".',
+          'Status bacaan diubah menjadi "${ReadingStatus.labelOf(status)}".',
+        ),
+      ),
+    );
+  }
+
+  // Menyimpan buku ke Riwayat Bacaan dengan status awal Ingin Dibaca.
+  void saveAsInginDibaca() {
+    context
+        .read<ReadingListState>()
+        .saveBook(widget.book, ReadingStatus.inginDibaca);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '"${widget.book.title}" disimpan ke Riwayat Bacaan (Ingin Dibaca).',
         ),
       ),
     );
@@ -70,12 +74,15 @@ class _BookDetailPageState extends State<BookDetailPage> {
     );
   }
 
-  // Berpindah ke halaman Baca Buku saat tombol "Lanjutkan Membaca" ditekan.
-  void openReadBookPage() {
+  // Berpindah ke halaman Baca Buku (otomatis memperbarui status bacaan).
+  void openReadBookPage({bool restartFromBeginning = false}) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => ReadBookPage(book: widget.book),
+        builder: (context) => ReadBookPage(
+          book: widget.book,
+          restartFromBeginning: restartFromBeginning,
+        ),
       ),
     );
   }
@@ -188,13 +195,15 @@ class _BookDetailPageState extends State<BookDetailPage> {
     final errorBgColor =
         isDark ? AppColors.darkErrorContainer : AppColors.errorContainer;
 
+    final activeStatus = savedItem?.status ?? ReadingStatus.inginDibaca;
+
     final String primaryButtonLabel;
-    if (savedItem == null) {
-      primaryButtonLabel = 'Simpan ke Daftar Bacaan';
-    } else if (savedItem.status == ReadingStatus.sedangDibaca) {
+    if (savedItem?.status == ReadingStatus.sedangDibaca) {
       primaryButtonLabel = 'Lanjutkan Membaca';
+    } else if (savedItem?.status == ReadingStatus.selesai) {
+      primaryButtonLabel = 'Baca Ulang';
     } else {
-      primaryButtonLabel = 'Perbarui Status Bacaan';
+      primaryButtonLabel = 'Mulai Membaca';
     }
 
     return Scaffold(
@@ -350,63 +359,54 @@ class _BookDetailPageState extends State<BookDetailPage> {
                           label: ReadingStatus.labelOf(
                             ReadingStatus.inginDibaca,
                           ),
-                          selected:
-                              selectedStatus == ReadingStatus.inginDibaca,
+                          selected: savedItem != null &&
+                              activeStatus == ReadingStatus.inginDibaca,
                           activeBgColor: statusActiveBg,
                           activeTextColor: statusActiveText,
                           inactiveBgColor: backgroundColor,
                           inactiveTextColor: secondaryTextColor,
                           borderColor: borderColor,
-                          onPressed: () {
-                            setState(() {
-                              selectedStatus = ReadingStatus.inginDibaca;
-                            });
-                          },
+                          onPressed: () =>
+                              updateStatus(ReadingStatus.inginDibaca),
                         ),
                         const SizedBox(width: 8),
                         _StatusPillOption(
                           label: ReadingStatus.labelOf(
                             ReadingStatus.sedangDibaca,
                           ),
-                          selected:
-                              selectedStatus == ReadingStatus.sedangDibaca,
+                          selected: savedItem != null &&
+                              activeStatus == ReadingStatus.sedangDibaca,
                           activeBgColor: statusActiveBg,
                           activeTextColor: statusActiveText,
                           inactiveBgColor: backgroundColor,
                           inactiveTextColor: secondaryTextColor,
                           borderColor: borderColor,
-                          onPressed: () {
-                            setState(() {
-                              selectedStatus = ReadingStatus.sedangDibaca;
-                            });
-                          },
+                          onPressed: () =>
+                              updateStatus(ReadingStatus.sedangDibaca),
                         ),
                         const SizedBox(width: 8),
                         _StatusPillOption(
                           label: ReadingStatus.labelOf(ReadingStatus.selesai),
-                          selected: selectedStatus == ReadingStatus.selesai,
+                          selected: savedItem != null &&
+                              activeStatus == ReadingStatus.selesai,
                           activeBgColor: statusActiveBg,
                           activeTextColor: statusActiveText,
                           inactiveBgColor: backgroundColor,
                           inactiveTextColor: secondaryTextColor,
                           borderColor: borderColor,
-                          onPressed: () {
-                            setState(() {
-                              selectedStatus = ReadingStatus.selesai;
-                            });
-                          },
+                          onPressed: () => updateStatus(ReadingStatus.selesai),
                         ),
                       ],
                     ),
                     const SizedBox(height: 14),
 
-                    // Tombol aksi utama (Simpan / Perbarui / Lanjutkan Membaca)
+                    // Tombol aksi utama (Mulai / Lanjutkan Membaca / Baca Ulang)
                     FilledButton.icon(
                       key: const Key('detail_save_status'),
-                      onPressed:
-                          savedItem?.status == ReadingStatus.sedangDibaca
-                              ? openReadBookPage
-                              : saveReadingStatus,
+                      onPressed: () => openReadBookPage(
+                        restartFromBeginning:
+                            savedItem?.status == ReadingStatus.selesai,
+                      ),
                       style: FilledButton.styleFrom(
                         backgroundColor: primaryColor,
                         foregroundColor: onPrimaryColor,
@@ -431,7 +431,17 @@ class _BookDetailPageState extends State<BookDetailPage> {
                       children: [
                         Expanded(
                           child: TextButton.icon(
-                            onPressed: saveReadingStatus,
+                            onPressed: savedItem == null
+                                ? saveAsInginDibaca
+                                : () {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Tersimpan di Riwayat Bacaan (${ReadingStatus.labelOf(savedItem.status)}).',
+                                        ),
+                                      ),
+                                    );
+                                  },
                             style: TextButton.styleFrom(
                               backgroundColor: tabActiveColor,
                               foregroundColor: tabActiveTextColor,
@@ -448,8 +458,8 @@ class _BookDetailPageState extends State<BookDetailPage> {
                             ),
                             label: Text(
                               savedItem != null
-                                  ? 'Tersimpan di Daftar'
-                                  : 'Simpan Cepat',
+                                  ? 'Tersimpan di Riwayat'
+                                  : 'Simpan ke Riwayat',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(

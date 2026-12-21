@@ -200,4 +200,9 @@ class LocalDatabase {
       whereArgs: [id],
     );
   }
+
+  Future<void> clearReviews() async {
+    final db = await database;
+    await db.delete(tableReviewDrafts);
+  }
 }
