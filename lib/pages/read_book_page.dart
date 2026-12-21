@@ -4,10 +4,11 @@ import 'package:provider/provider.dart';
 import '../models/book.dart';
 import '../models/reading_item.dart';
 import '../state/reading_list_state.dart';
+import '../state/theme_state.dart';
 import '../utils/app_colors.dart';
 import 'write_review_page.dart';
 
-/// Halaman baca buku yang dibuka dari tombol "Lanjutkan Membaca" di Detail Buku.
+/// Halaman baca buku yang disesuaikan dengan tampilan Stitch dan modul 2-12.
 class ReadBookPage extends StatefulWidget {
   const ReadBookPage({super.key, required this.book});
 
@@ -18,17 +19,19 @@ class ReadBookPage extends StatefulWidget {
 }
 
 class _ReadBookPageState extends State<ReadBookPage> {
-  // Daftar bab contoh yang dapat dinavigasi melalui dropdown atau tombol bawah.
+  final ScrollController scrollController = ScrollController();
+
+  // Daftar 5 bab sesuai data tampilan Google Stitch.
   final List<_BookChapter> chapters = const [
     _BookChapter(
       shortLabel: 'Bab 1',
       dropdownLabel: 'Bab 1 · Pengantar Algoritma',
       reviewLabel: 'Bab 1 • Pengantar Algoritma',
       eyebrow: 'Bab 1 · Halaman 12',
-      title: 'Pengantar Algoritma dan Pemecahan Masalah',
+      title: 'Pengantar Algoritma & Pemrograman',
       pageText: 'Hal. 12 dari 128 · 9%',
       bottomIndicator: 'Bab 1 · 12/128',
-      progress: 0.09,
+      progress: 0.10,
       paragraphs: [
         'Algoritma adalah urutan langkah logis yang disusun secara sistematis untuk menyelesaikan suatu masalah komputasi. Setiap langkah harus jelas, terukur, dan dapat dijalankan dalam waktu terbatas.',
         'Sebelum menulis kode program, mahasiswa dianjurkan merancang alur penyelesaian terlebih dahulu menggunakan pseudocode atau diagram alir agar logika mudah ditelusuri.',
@@ -43,7 +46,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
       dropdownLabel: 'Bab 2 · Kompleksitas Waktu',
       reviewLabel: 'Bab 2 • Kompleksitas Waktu',
       eyebrow: 'Bab 2 · Halaman 34',
-      title: 'Analisis Kompleksitas Waktu dan Notasi Big-O',
+      title: 'Analisis Kompleksitas Waktu (Big-O)',
       pageText: 'Hal. 34 dari 128 · 27%',
       bottomIndicator: 'Bab 2 · 34/128',
       progress: 0.27,
@@ -61,7 +64,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
       dropdownLabel: 'Bab 3 · Rekursi & Divide and Conquer',
       reviewLabel: 'Bab 3 • Rekursi & Divide and Conquer',
       eyebrow: 'Bab 3 · Halaman 58',
-      title: 'Rekursi dan Strategi Divide and Conquer',
+      title: 'Rekursi & Divide and Conquer',
       pageText: 'Hal. 58 dari 128 · 45%',
       bottomIndicator: 'Bab 3 · 58/128',
       progress: 0.45,
@@ -96,11 +99,11 @@ class _ReadBookPageState extends State<ReadBookPage> {
       shortLabel: 'Bab 5',
       dropdownLabel: 'Bab 5 · Graf & Pohon',
       reviewLabel: 'Bab 5 • Graf & Pohon',
-      eyebrow: 'Bab 5 · Halaman 112',
-      title: 'Struktur Data Graf dan Pohon',
-      pageText: 'Hal. 112 dari 128 · 88%',
-      bottomIndicator: 'Bab 5 · 112/128',
-      progress: 0.88,
+      eyebrow: 'Bab 5 · Halaman 106',
+      title: 'Graf, BFS, DFS, dan Pohon Rentang',
+      pageText: 'Hal. 106 dari 128 · 83%',
+      bottomIndicator: 'Bab 5 · 106/128',
+      progress: 0.83,
       paragraphs: [
         'Pohon (Tree) adalah struktur data hierarkis yang terdiri atas simpul akar (root) dan simpul anak (child). Sementara itu, graf (Graph) lebih umum karena memungkinkan hubungan bebas antar simpul melalui sisi (edge).',
         'Dua teknik penelusuran graf yang paling sering digunakan adalah Breadth-First Search (BFS) yang memanfaatkan Queue dan Depth-First Search (DFS) yang memanfaatkan Stack atau rekursi.',
@@ -117,19 +120,31 @@ class _ReadBookPageState extends State<ReadBookPage> {
   // Pilihan ukuran teks: 14 (A-), 16 (Normal), 18 (A+).
   double selectedFontSize = 16;
 
+  @override
+  void dispose() {
+    scrollController.dispose();
+    super.dispose();
+  }
+
+  // Mengubah bab aktif lalu menggulir bacaan kembali ke atas.
+  void selectChapter(int index) {
+    setState(() {
+      currentChapterIndex = index;
+    });
+    if (scrollController.hasClients) {
+      scrollController.jumpTo(0);
+    }
+  }
+
   void goToPreviousChapter() {
     if (currentChapterIndex > 0) {
-      setState(() {
-        currentChapterIndex -= 1;
-      });
+      selectChapter(currentChapterIndex - 1);
     }
   }
 
   void goToNextChapter() {
     if (currentChapterIndex < chapters.length - 1) {
-      setState(() {
-        currentChapterIndex += 1;
-      });
+      selectChapter(currentChapterIndex + 1);
     }
   }
 
@@ -165,6 +180,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final themeState = context.watch<ThemeState>();
     final savedItem = context.select<ReadingListState, ReadingItem?>(
       (state) => state.findByBookId(widget.book.id),
     );
@@ -175,7 +191,6 @@ class _ReadBookPageState extends State<ReadBookPage> {
         isDark ? AppColors.darkBackground : AppColors.background;
     final cardColor =
         isDark ? AppColors.darkCardBackground : AppColors.cardBackground;
-    final inputBgColor = isDark ? AppColors.darkTabBackground : Colors.white;
     final tabBgColor =
         isDark ? AppColors.darkTabBackground : AppColors.tabBackground;
     final tabActiveColor =
@@ -206,7 +221,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
         bottom: false,
         child: Column(
           children: [
-            // 1. Header Atas: Tombol Kembali, Judul & Penulis, Tombol Bookmark
+            // 1. Header Atas: Kembali, Judul & Penulis, Bookmark, Tema Terang/Gelap
             Container(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
               decoration: BoxDecoration(
@@ -236,6 +251,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
+                            fontFamily: 'Poppins',
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: textColor,
@@ -246,6 +262,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
+                            fontFamily: 'Poppins',
                             fontSize: 12,
                             color: secondaryTextColor,
                           ),
@@ -275,6 +292,25 @@ class _ReadBookPageState extends State<ReadBookPage> {
                       size: 20,
                     ),
                   ),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    key: const Key('read_theme_toggle_button'),
+                    tooltip: 'Ubah tema terang atau gelap',
+                    onPressed: () =>
+                        themeState.setDarkMode(!themeState.isDarkMode),
+                    style: IconButton.styleFrom(
+                      backgroundColor: buttonBgColor,
+                      foregroundColor: textColor,
+                      minimumSize: const Size(40, 40),
+                      padding: EdgeInsets.zero,
+                    ),
+                    icon: Icon(
+                      themeState.isDarkMode
+                          ? Icons.light_mode_outlined
+                          : Icons.dark_mode_outlined,
+                      size: 20,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -282,6 +318,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
             // 2. Isi Halaman Baca Buku (Scrollable)
             Expanded(
               child: ListView(
+                controller: scrollController,
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 children: [
                   // Kartu Kontrol: Daftar Bab & Ukuran Teks
@@ -301,6 +338,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                           Text(
                             'Daftar Bab',
                             style: TextStyle(
+                              fontFamily: 'Poppins',
                               fontSize: 12,
                               fontWeight: FontWeight.w500,
                               color: secondaryTextColor,
@@ -320,7 +358,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                             ),
                             decoration: InputDecoration(
                               filled: true,
-                              fillColor: inputBgColor,
+                              fillColor: backgroundColor,
                               contentPadding: const EdgeInsets.symmetric(
                                 horizontal: 14,
                                 vertical: 10,
@@ -354,9 +392,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                             ),
                             onChanged: (value) {
                               if (value == null) return;
-                              setState(() {
-                                currentChapterIndex = value;
-                              });
+                              selectChapter(value);
                             },
                           ),
                           const SizedBox(height: 12),
@@ -367,12 +403,13 @@ class _ReadBookPageState extends State<ReadBookPage> {
                               Icon(
                                 Icons.format_size_rounded,
                                 size: 18,
-                                color: secondaryTextColor,
+                                color: primaryColor,
                               ),
                               const SizedBox(width: 6),
                               Text(
                                 'Ukuran Teks',
                                 style: TextStyle(
+                                  fontFamily: 'Poppins',
                                   fontSize: 12,
                                   fontWeight: FontWeight.w500,
                                   color: secondaryTextColor,
@@ -450,6 +487,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                         child: Text(
                           'Sedang Dibaca',
                           style: TextStyle(
+                            fontFamily: 'Poppins',
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
                             color: statusTextColor,
@@ -460,6 +498,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                       Text(
                         chapter.pageText,
                         style: TextStyle(
+                          fontFamily: 'Poppins',
                           fontSize: 12,
                           fontWeight: FontWeight.w500,
                           color: secondaryTextColor,
@@ -481,6 +520,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                   Text(
                     chapter.eyebrow,
                     style: TextStyle(
+                      fontFamily: 'Poppins',
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                       color: primaryColor,
@@ -490,6 +530,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                   Text(
                     chapter.title,
                     style: TextStyle(
+                      fontFamily: 'Poppins',
                       fontSize: 22,
                       fontWeight: FontWeight.w700,
                       color: textColor,
@@ -503,6 +544,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                       child: Text(
                         paragraph,
                         style: TextStyle(
+                          fontFamily: 'Poppins',
                           fontSize: selectedFontSize,
                           color: textColor,
                           height: 1.6,
@@ -536,6 +578,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                               Text(
                                 'Ringkasan Konsep',
                                 style: TextStyle(
+                                  fontFamily: 'Poppins',
                                   fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                   color: textColor,
@@ -547,6 +590,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                           Text(
                             chapter.summary,
                             style: TextStyle(
+                              fontFamily: 'Poppins',
                               fontSize: selectedFontSize - 1,
                               color: secondaryTextColor,
                               height: 1.5,
@@ -560,6 +604,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                   Text(
                     chapter.closingParagraph,
                     style: TextStyle(
+                      fontFamily: 'Poppins',
                       fontSize: selectedFontSize,
                       color: textColor,
                       height: 1.6,
@@ -583,6 +628,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                     label: const Text(
                       'Tulis Ulasan Pada Bab Ini',
                       style: TextStyle(
+                        fontFamily: 'Poppins',
                         fontSize: 15,
                         fontWeight: FontWeight.w600,
                       ),
@@ -598,7 +644,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
       // 6. Bar Navigasi Bab di Bagian Bawah
       bottomNavigationBar: Container(
         decoration: BoxDecoration(
-          color: backgroundColor,
+          color: tabBgColor,
           border: Border(top: BorderSide(color: borderColor)),
         ),
         child: SafeArea(
@@ -613,7 +659,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                   style: TextButton.styleFrom(
                     backgroundColor: buttonBgColor,
                     foregroundColor: textColor,
-                    disabledBackgroundColor: tabBgColor,
+                    disabledBackgroundColor: cardColor,
                     disabledForegroundColor: secondaryTextColor,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
@@ -629,6 +675,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                         ? chapters[currentChapterIndex - 1].shortLabel
                         : 'Awal',
                     style: const TextStyle(
+                      fontFamily: 'Poppins',
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
@@ -641,6 +688,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
+                      fontFamily: 'Poppins',
                       fontSize: 12,
                       fontWeight: FontWeight.w500,
                       color: secondaryTextColor,
@@ -653,7 +701,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                   style: FilledButton.styleFrom(
                     backgroundColor: primaryColor,
                     foregroundColor: onPrimaryColor,
-                    disabledBackgroundColor: tabBgColor,
+                    disabledBackgroundColor: cardColor,
                     disabledForegroundColor: secondaryTextColor,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
@@ -671,6 +719,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
                             ? chapters[currentChapterIndex + 1].shortLabel
                             : 'Akhir',
                         style: const TextStyle(
+                          fontFamily: 'Poppins',
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -753,6 +802,7 @@ class _FontSizeOption extends StatelessWidget {
       child: Text(
         label,
         style: TextStyle(
+          fontFamily: 'Poppins',
           fontSize: 12,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
         ),
