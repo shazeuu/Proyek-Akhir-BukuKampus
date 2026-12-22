@@ -30,7 +30,7 @@ void main() {
     // MainShellPage tampil dengan 4 tab navigasi dan katalog buku
     expect(find.byKey(const Key('main_nav_bar')), findsOneWidget);
     expect(find.text('Katalog'), findsOneWidget);
-    expect(find.text('Riwayat Bacaan'), findsAtLeastNWidgets(1));
+    expect(find.text('Bacaan'), findsOneWidget);
     expect(find.text('Ulasan'), findsOneWidget);
     expect(find.text('Profil'), findsOneWidget);
     expect(find.text('Flutter Apprentice'), findsAtLeastNWidgets(1));

@@ -777,7 +777,7 @@ class _CatalogPageState extends State<CatalogPage> {
                         );
                       }
 
-                      if (snapshot.hasError) {
+                      if (catalog.searchFuture != null && snapshot.hasError) {
                         final errorMessage = snapshot.error
                             .toString()
                             .replaceFirst('Exception: ', '');
@@ -839,7 +839,9 @@ class _CatalogPageState extends State<CatalogPage> {
                         );
                       }
 
-                      final sourceBooks = snapshot.data ?? catalog.books;
+                      final sourceBooks = catalog.searchFuture == null
+                          ? catalog.books
+                          : (snapshot.data ?? catalog.books);
                       final filteredBooks = selectedCategory == 'Semua'
                           ? sourceBooks
                           : sourceBooks

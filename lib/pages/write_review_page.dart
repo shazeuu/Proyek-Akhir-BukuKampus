@@ -80,25 +80,25 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
     super.dispose();
   }
 
-  // Mengambil daftar pilihan buku dari CatalogState + buku awal/edit jika belum ada.
+  // Membatasi pilihan buku ke buku yang sedang dibaca/diulas saja.
   List<Book> getBookOptions(List<Book> catalogBooks) {
-    final options = List<Book>.of(catalogBooks);
     final editing = widget.editingReview;
-    if (editing != null && !options.any((b) => b.id == editing.bookId)) {
-      options.insert(
-        0,
+    if (editing != null) {
+      final matched = catalogBooks.where((b) => b.id == editing.bookId);
+      if (matched.isNotEmpty) return [matched.first];
+      return [
         Book(
           id: editing.bookId,
           title: editing.bookTitle,
           author: 'Penulis Referensi',
         ),
-      );
+      ];
     }
     final initial = widget.initialBook;
-    if (initial != null && !options.any((b) => b.id == initial.id)) {
-      options.insert(0, initial);
+    if (initial != null) {
+      return [initial];
     }
-    return options;
+    return List<Book>.of(catalogBooks);
   }
 
   // Mengambil daftar pilihan bab + bab awal/edit jika ada.
