@@ -2,15 +2,20 @@ import 'package:flutter/foundation.dart';
 
 import '../models/book.dart';
 import '../models/reading_item.dart';
+import '../services/firestore_service.dart';
 import '../storage/local_database.dart';
 
 /// Mengelola daftar bacaan pribadi mahasiswa serta filter status bacaan.
 class ReadingListState extends ChangeNotifier {
-  ReadingListState([this._db]);
+  ReadingListState([this._db, this._firestore]);
 
   static const String statusSemua = 'semua';
 
   final LocalDatabase? _db;
+  final FirestoreServiceBase? _firestore;
+
+  String _uid = '';
+  Stream<List<ReadingItem>>? _cloudStream;
 
   List<ReadingItem> _items = [
     ReadingItem(
@@ -48,6 +53,36 @@ class ReadingListState extends ChangeNotifier {
   String get selectedStatus => _selectedStatus;
   List<ReadingItem> get allItems => List.unmodifiable(_items);
   int get totalCount => _items.length;
+  String get uid => _uid;
+  Stream<List<ReadingItem>>? get cloudStream => _cloudStream;
+
+  /// Mengikat stream Firestore ke [uid] pengguna aktif (kosong saat logout).
+  void bindUser(String uid) {
+    final cleanUid = uid.trim();
+    if (cleanUid == _uid) return;
+    _uid = cleanUid;
+    if (_uid.isNotEmpty && _firestore != null) {
+      _cloudStream = _firestore.watchReadingList(_uid).asBroadcastStream();
+    } else {
+      _cloudStream = null;
+    }
+    notifyListeners();
+  }
+
+  void _syncUpsert(ReadingItem item) {
+    if (_uid.isEmpty || _firestore == null) return;
+    _firestore.upsertReadingItem(_uid, item).catchError((_) {});
+  }
+
+  void _syncDelete(String bookId) {
+    if (_uid.isEmpty || _firestore == null) return;
+    _firestore.deleteReadingItem(_uid, bookId).catchError((_) {});
+  }
+
+  void _syncClear() {
+    if (_uid.isEmpty || _firestore == null) return;
+    _firestore.clearReadingList(_uid).catchError((_) {});
+  }
 
   int getLastChapter(String bookId) => _lastChapterByBookId[bookId] ?? 0;
 
@@ -113,6 +148,7 @@ class ReadingListState extends ChangeNotifier {
     }
     notifyListeners();
     _db?.upsertReadingItem(saved);
+    _syncUpsert(saved);
   }
 
   void updateStatus(String bookId, String status) {
@@ -126,6 +162,7 @@ class ReadingListState extends ChangeNotifier {
     _items[idx] = updated;
     notifyListeners();
     _db?.upsertReadingItem(updated);
+    _syncUpsert(updated);
   }
 
   void removeBook(String bookId) {
@@ -135,6 +172,7 @@ class ReadingListState extends ChangeNotifier {
     if (_items.length != before) {
       notifyListeners();
       _db?.deleteReadingItem(bookId);
+      _syncDelete(bookId);
     }
   }
 
@@ -146,5 +184,6 @@ class ReadingListState extends ChangeNotifier {
     _selectedStatus = statusSemua;
     notifyListeners();
     _db?.clearReadingItems();
+    _syncClear();
   }
 }

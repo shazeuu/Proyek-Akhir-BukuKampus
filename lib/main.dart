@@ -1,9 +1,13 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'auth_gate.dart';
 import 'firebase_options.dart';
+import 'services/auth_service.dart';
+import 'services/firestore_service.dart';
+import 'services/messaging_service.dart';
 import 'services/open_library_service.dart';
 import 'services/review_api_service.dart';
 import 'state/auth_state.dart';
@@ -20,8 +24,20 @@ Future<void> main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
+  final authState = AuthState(FirebaseAuthService());
+  final firestoreService = CloudFirestoreService();
+  final messagingService = MessagingService(
+    messaging: FirebaseMessaging.instance,
+    firestore: firestoreService,
+    messengerKey: scaffoldMessengerKey,
+  );
   final themeState = ThemeState(PreferencesStorage());
-  final readingListState = ReadingListState(LocalDatabase.instance);
+  final readingListState = ReadingListState(
+    LocalDatabase.instance,
+    firestoreService,
+  );
   final catalogState = CatalogState(
     api: OpenLibraryService(),
     db: LocalDatabase.instance,
@@ -29,19 +45,43 @@ Future<void> main() async {
   final reviewState = ReviewState(
     api: ReviewApiService(),
     db: LocalDatabase.instance,
+    firestore: firestoreService,
   );
   await Future.wait([
     themeState.load(),
     readingListState.load(),
     catalogState.loadCached(),
     reviewState.load(),
+    messagingService.initialize().catchError((_) {}),
   ]);
+
+  void syncUserBinding() {
+    readingListState.bindUser(authState.uid);
+    reviewState.bindUser(authState.uid);
+    messagingService.syncTokenForUser(authState.uid);
+    if (authState.isLoggedIn && authState.uid.isNotEmpty) {
+      firestoreService
+          .saveUserProfile(
+            uid: authState.uid,
+            email: authState.email,
+            displayName: authState.displayName,
+            nim: authState.nim,
+          )
+          .catchError((_) {});
+    }
+  }
+
+  syncUserBinding();
+  authState.addListener(syncUserBinding);
   runApp(
     BukuKampusApp(
+      authState: authState,
       themeState: themeState,
       readingListState: readingListState,
       catalogState: catalogState,
       reviewState: reviewState,
+      messagingService: messagingService,
+      scaffoldMessengerKey: scaffoldMessengerKey,
     ),
   );
 }
@@ -49,16 +89,22 @@ Future<void> main() async {
 class BukuKampusApp extends StatelessWidget {
   const BukuKampusApp({
     super.key,
+    this.authState,
     this.themeState,
     this.readingListState,
     this.catalogState,
     this.reviewState,
+    this.messagingService,
+    this.scaffoldMessengerKey,
   });
 
+  final AuthState? authState;
   final ThemeState? themeState;
   final ReadingListState? readingListState;
   final CatalogState? catalogState;
   final ReviewState? reviewState;
+  final MessagingService? messagingService;
+  final GlobalKey<ScaffoldMessengerState>? scaffoldMessengerKey;
 
   @override
   Widget build(BuildContext context) {
@@ -68,7 +114,10 @@ class BukuKampusApp extends StatelessWidget {
           ChangeNotifierProvider.value(value: themeState!)
         else
           ChangeNotifierProvider(create: (_) => ThemeState()),
-        ChangeNotifierProvider(create: (_) => AuthState()),
+        if (authState != null)
+          ChangeNotifierProvider.value(value: authState!)
+        else
+          ChangeNotifierProvider(create: (_) => AuthState()),
         if (catalogState != null)
           ChangeNotifierProvider.value(value: catalogState!)
         else
@@ -81,6 +130,10 @@ class BukuKampusApp extends StatelessWidget {
           ChangeNotifierProvider.value(value: reviewState!)
         else
           ChangeNotifierProvider(create: (_) => ReviewState()),
+        if (messagingService != null)
+          ChangeNotifierProvider.value(value: messagingService!)
+        else
+          ChangeNotifierProvider(create: (_) => MessagingService()),
       ],
       child: Builder(
         builder: (context) {
@@ -90,6 +143,7 @@ class BukuKampusApp extends StatelessWidget {
 
           return MaterialApp(
             title: 'BukuKampus',
+            scaffoldMessengerKey: scaffoldMessengerKey,
             debugShowCheckedModeBanner: false,
             themeMode: themeMode,
             theme: ThemeData(

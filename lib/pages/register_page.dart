@@ -29,13 +29,24 @@ class _RegisterPageState extends State<RegisterPage> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    context.read<AuthState>().register(
-          name: _nameController.text,
-          nim: _nimController.text,
-          email: _emailController.text,
-        );
+    final auth = context.read<AuthState>();
+    final ok = await auth.register(
+      name: _nameController.text,
+      nim: _nimController.text,
+      email: _emailController.text,
+      password: _passwordController.text,
+    );
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(auth.errorMessage ?? 'Pendaftaran akun gagal.'),
+        ),
+      );
+      return;
+    }
     if (Navigator.canPop(context)) {
       Navigator.pop(context);
     }
@@ -44,6 +55,7 @@ class _RegisterPageState extends State<RegisterPage> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final isLoading = context.select<AuthState, bool>((s) => s.isLoading);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Daftar Akun')),
@@ -165,11 +177,17 @@ class _RegisterPageState extends State<RegisterPage> {
                     const SizedBox(height: 16),
                     FilledButton(
                       key: const Key('register_submit'),
-                      onPressed: _submit,
+                      onPressed: isLoading ? null : _submit,
                       style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(48),
                       ),
-                      child: const Text('Daftar'),
+                      child: isLoading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Daftar'),
                     ),
                   ],
                 ),

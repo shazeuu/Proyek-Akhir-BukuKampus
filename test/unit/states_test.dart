@@ -1,0 +1,192 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+import 'package:buku_kampus/models/book.dart';
+import 'package:buku_kampus/models/reading_item.dart';
+import 'package:buku_kampus/services/open_library_service.dart';
+import 'package:buku_kampus/services/review_api_service.dart';
+import 'package:buku_kampus/state/auth_state.dart';
+import 'package:buku_kampus/state/catalog_state.dart';
+import 'package:buku_kampus/state/reading_list_state.dart';
+import 'package:buku_kampus/state/review_state.dart';
+import 'package:buku_kampus/state/theme_state.dart';
+
+import '../helpers/fakes.dart';
+
+void main() {
+  group('State (Provider ChangeNotifier) Tests', () {
+    test('AuthState login sukses, login gagal, dan logout dengan FakeAuthService', () async {
+      final fakeAuth = FakeAuthService();
+      final state = AuthState(fakeAuth);
+      addTearDown(() {
+        state.dispose();
+        fakeAuth.dispose();
+      });
+
+      final ok = await state.login(
+        email: 'hadrian@ith.ac.id',
+        password: 'password123',
+      );
+      expect(ok, isTrue);
+      expect(state.isLoggedIn, isTrue);
+      expect(state.uid, 'uid_hadrian@ith.ac.id');
+      expect(state.initials, isNotEmpty);
+
+      fakeAuth.shouldFail = true;
+      fakeAuth.failureMessage = 'Kata sandi salah.';
+      final failed = await state.login(
+        email: 'hadrian@ith.ac.id',
+        password: 'salah',
+      );
+      expect(failed, isFalse);
+      expect(state.errorMessage, 'Kata sandi salah.');
+
+      await state.logout();
+      expect(state.isLoggedIn, isFalse);
+      expect(state.uid, isEmpty);
+    });
+
+    test('ReadingListState menyinkronkan save, updateStatus, dan remove ke FakeFirestoreService', () async {
+      final fakeFirestore = FakeFirestoreService();
+      addTearDown(fakeFirestore.dispose);
+
+      final state = ReadingListState(null, fakeFirestore);
+      state.bindUser('uid_test');
+
+      const book = Book(
+        id: 'ol_unit_test',
+        title: 'Unit Testing in Dart',
+        author: 'Tim BukuKampus',
+        publishYear: 2026,
+      );
+      state.saveBook(book, ReadingStatus.inginDibaca);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(fakeFirestore.readingLists['uid_test']?['ol_unit_test']?.status,
+          ReadingStatus.inginDibaca);
+
+      state.updateStatus('ol_unit_test', ReadingStatus.sedangDibaca);
+      await Future<void>.delayed(Duration.zero);
+      expect(fakeFirestore.readingLists['uid_test']?['ol_unit_test']?.status,
+          ReadingStatus.sedangDibaca);
+
+      state.setSelectedStatus(ReadingStatus.sedangDibaca);
+      expect(
+        state.filteredItems.any((item) => item.bookId == 'ol_unit_test'),
+        isTrue,
+      );
+
+      state.removeBook('ol_unit_test');
+      await Future<void>.delayed(Duration.zero);
+      expect(
+        fakeFirestore.readingLists['uid_test']?.containsKey('ol_unit_test'),
+        isFalse,
+      );
+    });
+
+    test('ReviewState addReview online/offline, updateReview, dan deleteReview bekerja baik', () async {
+      final fakeFirestore = FakeFirestoreService();
+      addTearDown(fakeFirestore.dispose);
+
+      var failApi = false;
+      final client = MockClient((request) async {
+        if (failApi) return http.Response('Offline', 500);
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        return http.Response(
+          jsonEncode({
+            'id': 99,
+            'title': body['title'],
+            'body': body['body'],
+            'bookId': body['bookId'],
+          }),
+          201,
+        );
+      });
+
+      final state = ReviewState(
+        api: ReviewApiService(client: client),
+        firestore: fakeFirestore,
+      );
+      state.bindUser('uid_rev');
+
+      // Online: tersinkron & tersimpan ke fake Firestore
+      final onlineOk = await state.addReview(
+        bookId: 'ol_1',
+        bookTitle: 'Buku Online',
+        content: '[Bab 1]\nBagus sekali.',
+      );
+      expect(onlineOk, isTrue);
+      final onlineReview = state.reviews.first;
+      expect(onlineReview.isSynced, isTrue);
+      expect(fakeFirestore.reviews['uid_rev']?.containsKey(onlineReview.id), isTrue);
+
+      // Update saat offline -> kembali menjadi draf lokal (isSynced: false)
+      failApi = true;
+      final updateOk = await state.updateReview(
+        id: onlineReview.id,
+        bookId: 'ol_1',
+        bookTitle: 'Buku Online',
+        content: '[Bab 2]\nDiubah saat offline.',
+      );
+      expect(updateOk, isFalse);
+      expect(state.reviews.first.isSynced, isFalse);
+      expect(state.pendingCount, 1);
+
+      // Delete menghapus dari state dan fake Firestore
+      await state.deleteReview(onlineReview.id);
+      await Future<void>.delayed(Duration.zero);
+      expect(state.reviews.any((r) => r.id == onlineReview.id), isFalse);
+      expect(fakeFirestore.reviews['uid_rev']?.containsKey(onlineReview.id), isFalse);
+    });
+
+    test('ThemeState toggle mode gelap, grid, dan deduplikasi riwayat pencarian', () {
+      final state = ThemeState();
+      expect(state.isDarkMode, isFalse);
+      expect(state.isGridView, isFalse);
+
+      state.setDarkMode(true);
+      state.setGridView(true);
+      expect(state.isDarkMode, isTrue);
+      expect(state.isGridView, isTrue);
+
+      state.addSearchHistory('Algoritma');
+      state.addSearchHistory('clean code');
+      expect(state.searchHistory.first, 'clean code');
+      expect(
+        state.searchHistory.where((h) => h == 'algoritma').length,
+        1,
+      );
+    });
+
+    test('CatalogState pencarian via OpenLibraryService dan clearSearch mengembalikan katalog awal', () async {
+      final client = MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'docs': [
+              {
+                'key': '/works/OL99W',
+                'title': 'Refactoring',
+                'author_name': ['Martin Fowler'],
+                'first_publish_year': 2018,
+              },
+            ],
+          }),
+          200,
+        ),
+      );
+
+      final state = CatalogState(api: OpenLibraryService(client: client));
+      final results = await state.search('refactoring');
+      expect(results, hasLength(1));
+      expect(state.books.first.title, 'Refactoring');
+
+      state.clearSearch();
+      expect(state.query, isEmpty);
+      expect(state.searchFuture, isNull);
+      expect(state.books.any((b) => b.title == 'Flutter Apprentice'), isTrue);
+    });
+  });
+}

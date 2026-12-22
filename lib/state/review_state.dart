@@ -1,18 +1,24 @@
 import 'package:flutter/foundation.dart';
 
 import '../models/book_review.dart';
+import '../services/firestore_service.dart';
 import '../services/review_api_service.dart';
 import '../storage/local_database.dart';
 
-/// Mengelola daftar catatan ulasan pribadi per buku dengan SQLite offline-first dan REST API.
+/// Mengelola daftar catatan ulasan pribadi per buku dengan SQLite offline-first, REST API, dan Firestore.
 class ReviewState extends ChangeNotifier {
   ReviewState({
     this._api,
     this._db,
+    this._firestore,
   });
 
   final ReviewApiService? _api;
   final LocalDatabase? _db;
+  final FirestoreServiceBase? _firestore;
+
+  String _uid = '';
+  Stream<List<BookReview>>? _cloudStream;
 
   final List<BookReview> _reviews = [
     BookReview(
@@ -39,6 +45,21 @@ class ReviewState extends ChangeNotifier {
   int get totalCount => _reviews.length;
   int get pendingCount => _reviews.where((r) => !r.isSynced).length;
   bool get isSyncing => _isSyncing;
+  String get uid => _uid;
+  Stream<List<BookReview>>? get cloudStream => _cloudStream;
+
+  /// Mengikat stream Firestore ulasan ke [uid] pengguna aktif (kosong saat logout).
+  void bindUser(String uid) {
+    final cleanUid = uid.trim();
+    if (cleanUid == _uid) return;
+    _uid = cleanUid;
+    if (_uid.isNotEmpty && _firestore != null) {
+      _cloudStream = _firestore.watchReviews(_uid).asBroadcastStream();
+    } else {
+      _cloudStream = null;
+    }
+    notifyListeners();
+  }
 
   List<BookReview> reviewsForBook(String bookId) {
     return List.unmodifiable(
@@ -95,9 +116,15 @@ class ReviewState extends ChangeNotifier {
       if (rowId != null && _db != null) {
         await _db.markReviewSynced(rowId);
       }
+      final syncedReview = draft.copyWith(isSynced: true);
       final idx = _reviews.indexWhere((r) => r.id == draft.id);
       if (idx != -1) {
-        _reviews[idx] = _reviews[idx].copyWith(isSynced: true);
+        _reviews[idx] = syncedReview;
+      }
+      if (_uid.isNotEmpty && _firestore != null) {
+        try {
+          await _firestore.upsertReview(_uid, syncedReview);
+        } catch (_) {}
       }
       notifyListeners();
       return true;
@@ -123,9 +150,15 @@ class ReviewState extends ChangeNotifier {
           if (intId != null) {
             await _db.markReviewSynced(intId);
           }
+          final syncedItem = item.copyWith(isSynced: true);
           final idx = _reviews.indexWhere((r) => r.id == item.id);
           if (idx != -1) {
-            _reviews[idx] = _reviews[idx].copyWith(isSynced: true);
+            _reviews[idx] = syncedItem;
+          }
+          if (_uid.isNotEmpty && _firestore != null) {
+            try {
+              await _firestore.upsertReview(_uid, syncedItem);
+            } catch (_) {}
           }
           syncedCount++;
         } catch (_) {
@@ -176,9 +209,15 @@ class ReviewState extends ChangeNotifier {
       if (_db != null && intId != null) {
         await _db.markReviewSynced(intId);
       }
+      final syncedUpdated = updated.copyWith(isSynced: true);
       final currentIdx = _reviews.indexWhere((r) => r.id == id);
       if (currentIdx != -1) {
-        _reviews[currentIdx] = _reviews[currentIdx].copyWith(isSynced: true);
+        _reviews[currentIdx] = syncedUpdated;
+      }
+      if (_uid.isNotEmpty && _firestore != null) {
+        try {
+          await _firestore.upsertReview(_uid, syncedUpdated);
+        } catch (_) {}
       }
       notifyListeners();
       return true;
@@ -201,6 +240,10 @@ class ReviewState extends ChangeNotifier {
         await _db.deleteReviewById(intId);
       }
     }
+
+    if (_uid.isNotEmpty && _firestore != null) {
+      _firestore.deleteReview(_uid, id).catchError((_) {});
+    }
   }
 
   /// Menghapus seluruh ulasan pribadi yang tersimpan.
@@ -209,5 +252,8 @@ class ReviewState extends ChangeNotifier {
     _reviews.clear();
     notifyListeners();
     _db?.clearReviews();
+    if (_uid.isNotEmpty && _firestore != null) {
+      _firestore.clearReviews(_uid).catchError((_) {});
+    }
   }
 }

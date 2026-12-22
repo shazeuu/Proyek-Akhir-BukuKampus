@@ -21,18 +21,31 @@ class _LoginPageState extends State<LoginPage> {
   bool obscurePassword = true;
   bool isRegisterMode = false;
 
-  void submitAuth() {
+  Future<void> submitAuth() async {
     if (!formKey.currentState!.validate()) return;
 
     final auth = context.read<AuthState>();
+    final bool ok;
     if (isRegisterMode) {
-      auth.register(
+      ok = await auth.register(
         name: nameController.text.trim(),
         nim: nimController.text.trim(),
         email: emailController.text.trim(),
+        password: passwordController.text,
       );
     } else {
-      auth.login(email: emailController.text.trim());
+      ok = await auth.login(
+        email: emailController.text.trim(),
+        password: passwordController.text,
+      );
+    }
+
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(auth.errorMessage ?? 'Autentikasi gagal.'),
+        ),
+      );
     }
   }
 
@@ -48,11 +61,27 @@ class _LoginPageState extends State<LoginPage> {
     });
   }
 
-  void forgotPassword() {
+  Future<void> forgotPassword() async {
+    final email = emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Masukkan alamat email kampus terlebih dahulu.'),
+        ),
+      );
+      return;
+    }
+
+    final auth = context.read<AuthState>();
+    final ok = await auth.sendPasswordReset(email);
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
+      SnackBar(
         content: Text(
-          'Fitur reset kata sandi akan aktif setelah integrasi Firebase Auth.',
+          ok
+              ? 'Tautan reset kata sandi telah dikirim ke $email.'
+              : (auth.errorMessage ?? 'Gagal mengirim tautan reset.'),
         ),
       ),
     );
@@ -70,6 +99,7 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isLoading = context.select<AuthState, bool>((s) => s.isLoading);
 
     final backgroundColor =
         isDark ? AppColors.darkBackground : AppColors.background;
@@ -538,7 +568,7 @@ class _LoginPageState extends State<LoginPage> {
                               height: 50,
                               child: ElevatedButton(
                                 key: const Key('login_submit'),
-                                onPressed: submitAuth,
+                                onPressed: isLoading ? null : submitAuth,
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: primaryColor,
                                   foregroundColor: onPrimaryColor,
@@ -547,28 +577,41 @@ class _LoginPageState extends State<LoginPage> {
                                     borderRadius: BorderRadius.circular(30),
                                   ),
                                 ),
-                                child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    AnimatedSwitcher(
-                                      duration: const Duration(
-                                        milliseconds: 200,
-                                      ),
-                                      child: Text(
-                                        isRegisterMode
-                                            ? 'Buat Akun'
-                                            : 'Masuk',
-                                        key: ValueKey(isRegisterMode),
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w600,
+                                child: isLoading
+                                    ? SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: onPrimaryColor,
                                         ),
+                                      )
+                                    : Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          AnimatedSwitcher(
+                                            duration: const Duration(
+                                              milliseconds: 200,
+                                            ),
+                                            child: Text(
+                                              isRegisterMode
+                                                  ? 'Buat Akun'
+                                                  : 'Masuk',
+                                              key: ValueKey(isRegisterMode),
+                                              style: const TextStyle(
+                                                fontSize: 14,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          const Icon(
+                                            Icons.arrow_forward,
+                                            size: 18,
+                                          ),
+                                        ],
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    const Icon(Icons.arrow_forward, size: 18),
-                                  ],
-                                ),
                               ),
                             ),
                           ],

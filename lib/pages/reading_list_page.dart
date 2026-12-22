@@ -113,8 +113,21 @@ class ReadingListPage extends StatelessWidget {
       body: SafeArea(
         child: Consumer<ReadingListState>(
           builder: (context, state, child) {
-            final items = state.filteredItems;
-            return Column(
+            return StreamBuilder<List<ReadingItem>>(
+              stream: state.cloudStream,
+              initialData: state.allItems,
+              builder: (context, snapshot) {
+                final allItems =
+                    (state.cloudStream != null && snapshot.hasData)
+                        ? snapshot.data!
+                        : state.allItems;
+                final items = state.selectedStatus == ReadingListState.statusSemua
+                    ? allItems
+                    : allItems
+                        .where((item) => item.status == state.selectedStatus)
+                        .toList();
+
+                return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // 1. Header Atas: Ikon Bacaanku, Status Sinkron, Tema, Notifikasi, Logo ITH
@@ -202,7 +215,7 @@ class ReadingListPage extends StatelessWidget {
                     scrollDirection: Axis.horizontal,
                     children: [
                       _FilterPillButton(
-                        label: 'Semua (${state.totalCount})',
+                        label: 'Semua (${allItems.length})',
                         selected:
                             state.selectedStatus == ReadingListState.statusSemua,
                         activeBgColor: tabActiveColor,
@@ -289,6 +302,8 @@ class ReadingListPage extends StatelessWidget {
                         ),
                 ),
               ],
+            );
+              },
             );
           },
         ),

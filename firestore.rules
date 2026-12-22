@@ -1,0 +1,289 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (BukuKampus Flutter App)
+// ===============================================================
+//
+// Collection: users
+// Document ID: {userId} (matches Firebase Auth UID)
+// Access: Owner only (contains PII: email, nim, displayName, fcmToken)
+// Write pattern: SetOptions(merge: true) from saveUserProfile() and Stage 3.4 FCM
+// Fields:
+//   - email: string (optional on FCM-only create, required on profile write,
+//            valid email format, 1..254 chars, matches auth token email if present)
+//   - displayName: string (optional on FCM-only create, required on profile write, 1..120 chars)
+//   - nim: string (optional, 0..40 chars; defaults to '' on saveUserProfile)
+//   - updatedAt: string (optional on FCM-only create, required on profile write,
+//                ISO-8601 format, 1..64 chars)
+//   - fcmToken: string (optional, for Stage 3.4 FCM, 1..4096 chars)
+//   - fcmUpdatedAt: string (optional, for Stage 3.4 FCM, ISO-8601 format, 1..64 chars)
+//
+// Collection: users/{userId}/reading_list
+// Document ID: {bookId} (matches item.bookId; '/' sanitized to '_' by Book.fromJson)
+// Access: Owner only
+// Queries: orderBy('updatedAt', descending: true), collection get() for clearReadingList
+// Write pattern: SetOptions(merge: true) from upsertReadingItem()
+// Fields:
+//   - bookId: string (required, immutable, 1..200 chars, must equal {bookId} path param)
+//   - title: string (required, 1..500 chars)
+//   - author: string (required, 1..300 chars)
+//   - publishYear: int | null (optional, 0..9999 when int)
+//   - coverUrl: string | null (optional, 0..1000 chars, http(s):// URL when non-empty)
+//   - status: string (required, enum: 'ingin_dibaca' | 'sedang_dibaca' | 'selesai')
+//   - updatedAt: string (required, ISO-8601 format, 1..64 chars)
+//
+// Collection: users/{userId}/reviews
+// Document ID: {reviewId} (client-assigned SQLite integer row ID as string)
+// Access: Owner only
+// Queries: orderBy('createdAt', descending: true), collection get() for clearReviews
+// Write pattern: SetOptions(merge: true) from upsertReview()
+// Fields:
+//   - bookId: string (required, 1..200 chars)
+//   - bookTitle: string (required, 1..500 chars)
+//   - content: string (required, 1..5000 chars)
+//   - createdAt: string (required, ISO-8601 format, 1..64 chars)
+//     Note: Not locked as immutable because local SQLite IDs may restart at "1"
+//     after app reinstall or on a second device, overwriting reviews/1 via merge.
+//
+// Subcollection parent existence note:
+//   reading_list and reviews do not enforce exists(/users/$(userId)) because
+//   saveUserProfile() runs asynchronously without blocking watch/write streams on login.
+//   Access remains strictly isolated to request.auth.uid == userId.
+//
+// Timestamp validation note:
+//   The app stores ISO-8601 date strings via DateTime.toIso8601String().
+//   isValidDateString() checks format only (not calendar validity such as Feb 31).
+//   Consider migrating to Firestore Timestamp fields in a future schema version.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the path-scoped resource
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify uid field hasn't been tampered with on create (when present)
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure uid field is not modified on update (when present)
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist in data
+    function hasRequiredFields(data, fields) {
+      return data.keys().hasAll(fields);
+    }
+
+    // Validate that data contains only allowed fields
+    function hasOnlyAllowedFields(data, fields) {
+      return data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate a required non-empty string field within [minLen, maxLen]
+    function isValidString(data, field, minLen, maxLen) {
+      return field in data &&
+        data[field] is string &&
+        data[field].size() >= minLen &&
+        data[field].size() <= maxLen;
+    }
+
+    // Validate an optional string field (if present, must be string within length bounds)
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data) ||
+        (data[field] is string &&
+         data[field].size() >= minLen &&
+         data[field].size() <= maxLen);
+    }
+
+    // Validate URL format (must start with https:// or http://)
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // Validate ISO-8601 date string format produced by Dart DateTime.toIso8601String()
+    // Supports local (no Z), UTC (Z), optional fractional seconds, and timezone offset.
+    function isValidDateString(dateStr) {
+      return dateStr is string &&
+        dateStr.size() > 0 &&
+        dateStr.size() <= 64 &&
+        dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})?$");
+    }
+
+    // ===============================================================
+    // Domain Validators (Used in BOTH create and update)
+    // ===============================================================
+
+    function isValidUserProfile(data) {
+      let allowedKeys = [
+        'email',
+        'displayName',
+        'nim',
+        'updatedAt',
+        'fcmToken',
+        'fcmUpdatedAt'
+      ];
+      let hasProfilePayload = hasRequiredFields(data, ['email', 'displayName', 'updatedAt']);
+      let hasFcmPayload = hasRequiredFields(data, ['fcmToken', 'fcmUpdatedAt']);
+
+      return hasOnlyAllowedFields(data, allowedKeys) &&
+        (hasProfilePayload || hasFcmPayload) &&
+        (!('email' in data) || (
+          isValidString(data, 'email', 1, 254) &&
+          isValidEmail(data.email) &&
+          (!('email' in request.auth.token) || data.email == request.auth.token.email)
+        )) &&
+        isValidOptionalString(data, 'displayName', 1, 120) &&
+        isValidOptionalString(data, 'nim', 0, 40) &&
+        (!('updatedAt' in data) || isValidDateString(data.updatedAt)) &&
+        isValidOptionalString(data, 'fcmToken', 1, 4096) &&
+        (!('fcmUpdatedAt' in data) || isValidDateString(data.fcmUpdatedAt));
+    }
+
+    // Prevent updates from stripping existing core profile fields once stored
+    function coreProfileFieldsPreserved() {
+      return (!('email' in resource.data) || 'email' in request.resource.data) &&
+        (!('displayName' in resource.data) || 'displayName' in request.resource.data) &&
+        (!('updatedAt' in resource.data) || 'updatedAt' in request.resource.data);
+    }
+
+    function isValidReadingItem(data, bookId) {
+      let allowedKeys = [
+        'bookId',
+        'title',
+        'author',
+        'publishYear',
+        'coverUrl',
+        'status',
+        'updatedAt'
+      ];
+      let requiredKeys = [
+        'bookId',
+        'title',
+        'author',
+        'status',
+        'updatedAt'
+      ];
+      let validStatuses = [
+        'ingin_dibaca',
+        'sedang_dibaca',
+        'selesai'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedKeys) &&
+        hasRequiredFields(data, requiredKeys) &&
+        isValidString(data, 'bookId', 1, 200) &&
+        data.bookId == bookId &&
+        isValidString(data, 'title', 1, 500) &&
+        isValidString(data, 'author', 1, 300) &&
+        (!('publishYear' in data) ||
+          data.publishYear == null ||
+          (data.publishYear is int && data.publishYear >= 0 && data.publishYear <= 9999)) &&
+        (!('coverUrl' in data) ||
+          data.coverUrl == null ||
+          (data.coverUrl is string &&
+           data.coverUrl.size() <= 1000 &&
+           (data.coverUrl.size() == 0 || isValidUrl(data.coverUrl)))) &&
+        data.status is string &&
+        data.status in validStatuses &&
+        isValidDateString(data.updatedAt);
+    }
+
+    function isValidReview(data) {
+      let allowedKeys = [
+        'bookId',
+        'bookTitle',
+        'content',
+        'createdAt'
+      ];
+      let requiredKeys = [
+        'bookId',
+        'bookTitle',
+        'content',
+        'createdAt'
+      ];
+
+      return hasOnlyAllowedFields(data, allowedKeys) &&
+        hasRequiredFields(data, requiredKeys) &&
+        isValidString(data, 'bookId', 1, 200) &&
+        isValidString(data, 'bookTitle', 1, 500) &&
+        isValidString(data, 'content', 1, 5000) &&
+        isValidDateString(data.createdAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User profile & FCM metadata (owner only — contains PII)
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) &&
+        uidUnchanged() &&
+        isValidUserProfile(request.resource.data);
+      allow update: if isOwner(userId) &&
+        uidNotModified() &&
+        coreProfileFieldsPreserved() &&
+        isValidUserProfile(request.resource.data);
+      allow delete: if isOwner(userId);
+
+      // Personal reading list items
+      match /reading_list/{bookId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          uidUnchanged() &&
+          isValidReadingItem(request.resource.data, bookId);
+        allow update: if isOwner(userId) &&
+          uidNotModified() &&
+          areImmutableFieldsUnchanged(['bookId']) &&
+          isValidReadingItem(request.resource.data, bookId);
+        allow delete: if isOwner(userId);
+      }
+
+      // Personal book reviews
+      match /reviews/{reviewId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+          uidUnchanged() &&
+          isValidReview(request.resource.data);
+        allow update: if isOwner(userId) &&
+          uidNotModified() &&
+          isValidReview(request.resource.data);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Default deny for all other paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

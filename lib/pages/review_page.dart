@@ -202,11 +202,29 @@ class _ReviewPageState extends State<ReviewPage> {
       body: SafeArea(
         child: Consumer<ReviewState>(
           builder: (context, state, child) {
-            final displayedReviews = widget.initialBook != null
-                ? state.reviewsForBook(widget.initialBook!.id)
-                : state.reviews;
+            return StreamBuilder<List<BookReview>>(
+              stream: state.cloudStream,
+              initialData: state.reviews,
+              builder: (context, snapshot) {
+                List<BookReview> allReviews;
+                if (state.cloudStream != null && snapshot.hasData) {
+                  final cloudReviews = snapshot.data!;
+                  final cloudIds = cloudReviews.map((r) => r.id).toSet();
+                  final unsyncedLocal = state.reviews.where(
+                    (r) => !r.isSynced && !cloudIds.contains(r.id),
+                  );
+                  allReviews = [...unsyncedLocal, ...cloudReviews];
+                } else {
+                  allReviews = state.reviews;
+                }
 
-            return Column(
+                final displayedReviews = widget.initialBook != null
+                    ? allReviews
+                        .where((r) => r.bookId == widget.initialBook!.id)
+                        .toList()
+                    : allReviews;
+
+                return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 // 1. Header Atas: Judul "Ulasan Buku" (dan tombol kembali jika di-push)
@@ -518,6 +536,8 @@ class _ReviewPageState extends State<ReviewPage> {
                         ),
                 ),
               ],
+            );
+              },
             );
           },
         ),

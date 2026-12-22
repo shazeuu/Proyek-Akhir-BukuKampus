@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/reading_item.dart';
+import '../services/messaging_service.dart';
 import '../state/reading_list_state.dart';
 import '../state/review_state.dart';
 import '../utils/app_colors.dart';
@@ -33,6 +34,7 @@ class NotificationPage extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final readingItems = context.watch<ReadingListState>().allItems;
     final reviews = context.watch<ReviewState>().reviews;
+    final pushMessages = context.watch<MessagingService>().receivedMessages;
 
     final backgroundColor =
         isDark ? AppColors.darkBackground : AppColors.background;
@@ -55,7 +57,24 @@ class NotificationPage extends StatelessWidget {
     final greenBg = isDark ? AppColors.darkMintGreen : AppColors.mintGreen;
     final greenFg = isDark ? AppColors.darkOnMintGreen : AppColors.onMintGreen;
 
+    final primaryBg =
+        isDark ? AppColors.darkTabActive : AppColors.primaryContainer;
+    final primaryFg = isDark ? AppColors.darkPrimary : AppColors.primary;
+
     final notifications = <_NotificationItem>[
+      ...pushMessages.map(
+        (msg) => _NotificationItem(
+          category: 'Notifikasi Push (${msg.source})',
+          timeLabel: formatShortDate(msg.receivedAt),
+          timestamp: msg.receivedAt,
+          title: msg.title,
+          description: msg.body,
+          icon: Icons.notifications_active_rounded,
+          iconBgColor: primaryBg,
+          iconColor: primaryFg,
+          categoryColor: primaryFg,
+        ),
+      ),
       ...readingItems.map(
         (item) => _NotificationItem(
           category: 'Riwayat Bacaan',
