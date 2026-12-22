@@ -128,10 +128,10 @@ flutter_launcher_icons:
 flutter_native_splash:
   color: "#FFF9ED"
   color_dark: "#15130B"
-  image: "assets/images/Logo-BukuKampus.png"
+  image: "assets/images/splash-logo-bukukampus.png"
   android_12:
     color: "#FFF9ED"
     color_dark: "#15130B"
-    image: "assets/images/Logo-BukuKampus.png"
+    image: "assets/images/splash-logo-bukukampus.png"
   ios: false
   web: false
