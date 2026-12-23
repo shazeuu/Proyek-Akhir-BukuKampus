@@ -17,11 +17,15 @@ class ReadBookPage extends StatefulWidget {
     required this.book,
     this.restartFromBeginning = false,
     this.showUserReviews = false,
+    this.autoTrackReading = true,
+    this.initialChapterIndex,
   });
 
   final Book book;
   final bool restartFromBeginning;
   final bool showUserReviews;
+  final bool autoTrackReading;
+  final int? initialChapterIndex;
 
   @override
   State<ReadBookPage> createState() => _ReadBookPageState();
@@ -123,27 +127,34 @@ class _ReadBookPageState extends State<ReadBookPage> {
   void initState() {
     super.initState();
     final readingState = context.read<ReadingListState>();
-    currentChapterIndex = widget.restartFromBeginning
-        ? 0
-        : readingState
-            .getLastChapter(widget.book.id)
-            .clamp(0, chapters.length - 1);
+    if (widget.restartFromBeginning) {
+      currentChapterIndex = 0;
+    } else if (widget.initialChapterIndex != null) {
+      currentChapterIndex =
+          widget.initialChapterIndex!.clamp(0, chapters.length - 1);
+    } else {
+      currentChapterIndex = readingState
+          .getLastChapter(widget.book.id)
+          .clamp(0, chapters.length - 1);
+    }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final state = context.read<ReadingListState>();
-      final existing = state.findByBookId(widget.book.id);
-      if (widget.restartFromBeginning) {
-        state.setLastChapter(widget.book.id, 0);
-        state.saveBook(widget.book, ReadingStatus.sedangDibaca);
-      } else if (existing?.status == ReadingStatus.selesai) {
-        return;
-      } else if (currentChapterIndex == chapters.length - 1) {
-        state.saveBook(widget.book, ReadingStatus.selesai);
-      } else {
-        state.saveBook(widget.book, ReadingStatus.sedangDibaca);
-      }
-    });
+    if (widget.autoTrackReading) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        final state = context.read<ReadingListState>();
+        final existing = state.findByBookId(widget.book.id);
+        if (widget.restartFromBeginning) {
+          state.setLastChapter(widget.book.id, 0);
+          state.saveBook(widget.book, ReadingStatus.sedangDibaca);
+        } else if (existing?.status == ReadingStatus.selesai) {
+          return;
+        } else if (currentChapterIndex == chapters.length - 1) {
+          state.saveBook(widget.book, ReadingStatus.selesai);
+        } else {
+          state.saveBook(widget.book, ReadingStatus.sedangDibaca);
+        }
+      });
+    }
   }
 
   @override
@@ -162,12 +173,13 @@ class _ReadBookPageState extends State<ReadBookPage> {
     }
 
     final readingState = context.read<ReadingListState>();
+    final existing = readingState.findByBookId(widget.book.id);
+    if (existing == null) return;
+
     readingState.setLastChapter(widget.book.id, index);
 
     if (index == chapters.length - 1) {
-      final wasFinished =
-          readingState.findByBookId(widget.book.id)?.status ==
-              ReadingStatus.selesai;
+      final wasFinished = existing.status == ReadingStatus.selesai;
       readingState.saveBook(widget.book, ReadingStatus.selesai);
       if (!wasFinished) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -421,8 +433,6 @@ class _ReadBookPageState extends State<ReadBookPage> {
     final doneBgColor = isDark ? AppColors.darkMintGreen : AppColors.mintGreen;
     final doneTextColor =
         isDark ? AppColors.darkOnMintGreen : AppColors.onMintGreen;
-    final isFinished = savedItem?.status == ReadingStatus.selesai ||
-        currentChapterIndex == chapters.length - 1;
     final primaryColor = isDark ? AppColors.darkPrimary : AppColors.primary;
     final onPrimaryColor =
         isDark ? AppColors.darkOnPrimary : AppColors.onPrimary;
@@ -430,6 +440,23 @@ class _ReadBookPageState extends State<ReadBookPage> {
     final secondaryTextColor =
         isDark ? AppColors.darkSecondaryText : AppColors.secondaryText;
     final borderColor = isDark ? AppColors.darkBorder : AppColors.border;
+
+    final Color badgeBgColor;
+    final Color badgeTextColor;
+    final String badgeLabel;
+    if (savedItem == null) {
+      badgeBgColor = buttonBgColor;
+      badgeTextColor = secondaryTextColor;
+      badgeLabel = 'Belum Disimpan';
+    } else if (savedItem.status == ReadingStatus.selesai) {
+      badgeBgColor = doneBgColor;
+      badgeTextColor = doneTextColor;
+      badgeLabel = 'Selesai';
+    } else {
+      badgeBgColor = statusBgColor;
+      badgeTextColor = statusTextColor;
+      badgeLabel = 'Sedang Dibaca';
+    }
 
     final hasPrevious = currentChapterIndex > 0;
     final hasNext = currentChapterIndex < chapters.length - 1;
@@ -700,16 +727,16 @@ class _ReadBookPageState extends State<ReadBookPage> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: isFinished ? doneBgColor : statusBgColor,
+                          color: badgeBgColor,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
-                          isFinished ? 'Selesai' : 'Sedang Dibaca',
+                          badgeLabel,
                           style: TextStyle(
                             fontFamily: 'Poppins',
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: isFinished ? doneTextColor : statusTextColor,
+                            color: badgeTextColor,
                           ),
                         ),
                       ),

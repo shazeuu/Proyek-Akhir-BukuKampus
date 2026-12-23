@@ -171,9 +171,9 @@ class ReadingListState extends ChangeNotifier {
     _lastChapterByBookId.remove(bookId);
     if (_items.length != before) {
       notifyListeners();
-      _db?.deleteReadingItem(bookId);
-      _syncDelete(bookId);
     }
+    _db?.deleteReadingItem(bookId);
+    _syncDelete(bookId);
   }
 
   /// Menghapus seluruh riwayat bacaan yang tersimpan.

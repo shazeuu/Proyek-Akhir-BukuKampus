@@ -196,6 +196,9 @@ class _BookDetailPageState extends State<BookDetailPage> {
         isDark ? AppColors.darkErrorContainer : AppColors.errorContainer;
 
     final activeStatus = savedItem?.status ?? ReadingStatus.inginDibaca;
+    final hasStartedReading = savedItem != null &&
+        (savedItem.status == ReadingStatus.sedangDibaca ||
+            savedItem.status == ReadingStatus.selesai);
 
     final String primaryButtonLabel;
     if (savedItem?.status == ReadingStatus.sedangDibaca) {
@@ -557,13 +560,15 @@ class _BookDetailPageState extends State<BookDetailPage> {
             ),
             const SizedBox(height: 20),
 
-            // 5. Tombol Buat Ulasan -> ke WriteReviewPage dengan data buku
+            // 5. Tombol Buat Ulasan -> aktif hanya jika buku sudah mulai/selesai dibaca
             FilledButton.icon(
               key: const Key('detail_write_review'),
-              onPressed: openReviewPage,
+              onPressed: hasStartedReading ? openReviewPage : null,
               style: FilledButton.styleFrom(
                 backgroundColor: primaryColor,
                 foregroundColor: onPrimaryColor,
+                disabledBackgroundColor: buttonBgColor,
+                disabledForegroundColor: secondaryTextColor,
                 minimumSize: const Size(double.infinity, 50),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(28),
@@ -578,6 +583,17 @@ class _BookDetailPageState extends State<BookDetailPage> {
                 ),
               ),
             ),
+            if (!hasStartedReading) ...[
+              const SizedBox(height: 8),
+              Text(
+                'Mulai membaca buku ini terlebih dahulu untuk membuat ulasan.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: secondaryTextColor,
+                ),
+              ),
+            ],
           ],
         ),
       ),

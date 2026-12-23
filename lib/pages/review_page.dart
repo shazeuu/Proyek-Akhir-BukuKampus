@@ -37,26 +37,55 @@ class _ReviewPageState extends State<ReviewPage> {
 
   // Membuka halaman Baca Buku sambil menampilkan ulasan milik pengguna.
   void openBookDetail(BookReview review, List<Book> catalogBooks) {
-    Book targetBook = Book(
-      id: review.bookId,
-      title: review.bookTitle,
-      author: 'Penulis Referensi',
-    );
+    Book? matchedById;
+    Book? matchedByTitle;
     for (final book in catalogBooks) {
-      if (book.id == review.bookId || book.title == review.bookTitle) {
-        targetBook = book;
+      if (book.id == review.bookId) {
+        matchedById = book;
         break;
       }
+      if (matchedByTitle == null && book.title == review.bookTitle) {
+        matchedByTitle = book;
+      }
     }
+    final targetBook = matchedById ??
+        matchedByTitle ??
+        Book(
+          id: review.bookId,
+          title: review.bookTitle,
+          author: 'Penulis Referensi',
+        );
+    final chapterIndex = extractChapterIndex(review.content);
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => ReadBookPage(
           book: targetBook,
           showUserReviews: true,
+          autoTrackReading: false,
+          initialChapterIndex: chapterIndex,
         ),
       ),
     );
+  }
+
+  // Mengambil indeks bab (Bab 1 -> 0, Bab 2 -> 1, dst.) dari label/isi ulasan.
+  int? extractChapterIndex(String content) {
+    String source = content;
+    if (content.startsWith('[') && content.contains(']')) {
+      final endIndex = content.indexOf(']');
+      if (endIndex > 1) {
+        source = content.substring(1, endIndex);
+      }
+    }
+    final match = RegExp(
+      r'bab\s+(\d+)',
+      caseSensitive: false,
+    ).firstMatch(source);
+    if (match == null) return null;
+    final chapterNumber = int.tryParse(match.group(1) ?? '');
+    if (chapterNumber == null || chapterNumber < 1) return null;
+    return chapterNumber - 1;
   }
 
   // Memisahkan label bab (jika berformat [Bab ...]) dari isi ulasan.
