@@ -5,6 +5,8 @@ class PreferencesStorage {
   static const String _keyDarkMode = 'is_dark_mode';
   static const String _keyGridView = 'is_grid_view';
   static const String _keySearchHistory = 'search_history';
+  static const String _keyLastSeenNotificationAt = 'last_seen_notification_at';
+  static const String _keyClearedNotificationsAt = 'cleared_notifications_at';
 
   Future<bool> readDarkMode() async {
     final prefs = await SharedPreferences.getInstance();
@@ -35,5 +37,29 @@ class PreferencesStorage {
   Future<void> saveSearchHistory(List<String> items) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setStringList(_keySearchHistory, items);
+  }
+
+  Future<DateTime?> readLastSeenNotificationAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keyLastSeenNotificationAt);
+    if (raw == null || raw.isEmpty) return null;
+    return DateTime.tryParse(raw);
+  }
+
+  Future<void> saveLastSeenNotificationAt(DateTime time) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyLastSeenNotificationAt, time.toIso8601String());
+  }
+
+  Future<DateTime?> readClearedNotificationsAt() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_keyClearedNotificationsAt);
+    if (raw == null || raw.isEmpty) return null;
+    return DateTime.tryParse(raw);
+  }
+
+  Future<void> saveClearedNotificationsAt(DateTime time) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyClearedNotificationsAt, time.toIso8601String());
   }
 }

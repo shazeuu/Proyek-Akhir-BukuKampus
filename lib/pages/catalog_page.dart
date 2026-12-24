@@ -3,8 +3,10 @@ import 'package:provider/provider.dart';
 
 import '../models/book.dart';
 import '../models/reading_item.dart';
+import '../services/messaging_service.dart';
 import '../state/catalog_state.dart';
 import '../state/reading_list_state.dart';
+import '../state/review_state.dart';
 import '../state/theme_state.dart';
 import '../utils/app_colors.dart';
 import 'book_detail_page.dart';
@@ -181,6 +183,23 @@ class _CatalogPageState extends State<CatalogPage> {
         ? AppColors.darkSurfaceContainerHigh
         : AppColors.surfaceContainerHigh;
     final primaryColor = isDark ? AppColors.darkPrimary : AppColors.primary;
+    final errorColor = isDark ? AppColors.darkError : AppColors.error;
+    final lastSeenNotificationAt = context.select<ThemeState, DateTime>(
+      (s) => s.lastSeenNotificationAt,
+    );
+    final clearedNotificationsAt = context.select<ThemeState, DateTime?>(
+      (s) => s.clearedNotificationsAt,
+    );
+    final readingItems = context.watch<ReadingListState>().allItems;
+    final reviews = context.watch<ReviewState>().reviews;
+    final pushMessages = context.watch<MessagingService>().receivedMessages;
+    final hasUnreadNotification = NotificationPage.hasUnread(
+      lastSeenAt: lastSeenNotificationAt,
+      readingItems: readingItems,
+      reviews: reviews,
+      pushMessages: pushMessages,
+      clearedAt: clearedNotificationsAt,
+    );
     final textColor = isDark ? AppColors.darkText : AppColors.text;
     final secondaryTextColor =
         isDark ? AppColors.darkSecondaryText : AppColors.secondaryText;
@@ -287,18 +306,19 @@ class _CatalogPageState extends State<CatalogPage> {
                               size: 20,
                               color: textColor,
                             ),
-                            Positioned(
-                              top: 9,
-                              right: 10,
-                              child: Container(
-                                width: 8,
-                                height: 8,
-                                decoration: BoxDecoration(
-                                  color: primaryColor,
-                                  shape: BoxShape.circle,
+                            if (hasUnreadNotification)
+                              Positioned(
+                                top: 9,
+                                right: 10,
+                                child: Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: errorColor,
+                                    shape: BoxShape.circle,
+                                  ),
                                 ),
                               ),
-                            ),
                           ],
                         ),
                       ),

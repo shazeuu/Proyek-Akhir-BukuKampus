@@ -58,6 +58,13 @@ class MessagingService extends ChangeNotifier {
   AuthorizationStatus get permissionStatus => _permissionStatus;
   List<PushMessage> get receivedMessages => List.unmodifiable(_receivedMessages);
 
+  /// Menghapus seluruh riwayat pesan push yang tampil di halaman notifikasi.
+  void clearMessages() {
+    if (_receivedMessages.isEmpty) return;
+    _receivedMessages.clear();
+    notifyListeners();
+  }
+
   /// Meminta izin notifikasi, mengambil token FCM, dan memasang listener 3 kondisi pesan.
   Future<void> initialize() async {
     final messaging = _messaging;

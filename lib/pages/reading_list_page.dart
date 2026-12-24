@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/reading_item.dart';
+import '../services/messaging_service.dart';
 import '../state/reading_list_state.dart';
+import '../state/review_state.dart';
+import '../state/theme_state.dart';
 import '../utils/app_colors.dart';
 import 'notification_page.dart';
 import 'read_book_page.dart';
@@ -93,12 +96,27 @@ class ReadingListPage extends StatelessWidget {
     final buttonBgColor = isDark
         ? AppColors.darkSurfaceContainerHigh
         : AppColors.surfaceContainerHigh;
-    final primaryColor = isDark ? AppColors.darkPrimary : AppColors.primary;
+    final errorColor = isDark ? AppColors.darkError : AppColors.error;
+    final lastSeenNotificationAt = context.select<ThemeState, DateTime>(
+      (s) => s.lastSeenNotificationAt,
+    );
+    final clearedNotificationsAt = context.select<ThemeState, DateTime?>(
+      (s) => s.clearedNotificationsAt,
+    );
+    final readingItems = context.watch<ReadingListState>().allItems;
+    final reviews = context.watch<ReviewState>().reviews;
+    final pushMessages = context.watch<MessagingService>().receivedMessages;
+    final hasUnreadNotification = NotificationPage.hasUnread(
+      lastSeenAt: lastSeenNotificationAt,
+      readingItems: readingItems,
+      reviews: reviews,
+      pushMessages: pushMessages,
+      clearedAt: clearedNotificationsAt,
+    );
     final textColor = isDark ? AppColors.darkText : AppColors.text;
     final secondaryTextColor =
         isDark ? AppColors.darkSecondaryText : AppColors.secondaryText;
     final borderColor = isDark ? AppColors.darkBorder : AppColors.border;
-    final errorColor = isDark ? AppColors.darkError : AppColors.error;
     final errorBgColor =
         isDark ? AppColors.darkErrorContainer : AppColors.errorContainer;
 
@@ -179,8 +197,9 @@ class ReadingListPage extends StatelessWidget {
                           padding: EdgeInsets.zero,
                         ),
                         icon: Badge(
+                          isLabelVisible: hasUnreadNotification,
                           smallSize: 8,
-                          backgroundColor: primaryColor,
+                          backgroundColor: errorColor,
                           child: const Icon(
                             Icons.notifications_outlined,
                             size: 20,

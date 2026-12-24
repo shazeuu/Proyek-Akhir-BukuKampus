@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../services/messaging_service.dart';
 import '../state/auth_state.dart';
 import '../state/reading_list_state.dart';
 import '../state/review_state.dart';
@@ -126,6 +127,13 @@ class ProfilePage extends StatelessWidget {
     final errorColor = isDark ? AppColors.darkError : AppColors.error;
     final errorBgColor =
         isDark ? AppColors.darkErrorContainer : AppColors.errorContainer;
+    final hasUnreadNotification = NotificationPage.hasUnread(
+      lastSeenAt: themeState.lastSeenNotificationAt,
+      readingItems: context.watch<ReadingListState>().allItems,
+      reviews: context.watch<ReviewState>().reviews,
+      pushMessages: context.watch<MessagingService>().receivedMessages,
+      clearedAt: themeState.clearedNotificationsAt,
+    );
 
     return Scaffold(
       backgroundColor: backgroundColor,
@@ -227,8 +235,9 @@ class ProfilePage extends StatelessWidget {
                     padding: EdgeInsets.zero,
                   ),
                   icon: Badge(
+                    isLabelVisible: hasUnreadNotification,
                     smallSize: 8,
-                    backgroundColor: primaryColor,
+                    backgroundColor: errorColor,
                     child: const Icon(
                       Icons.notifications_outlined,
                       size: 20,
