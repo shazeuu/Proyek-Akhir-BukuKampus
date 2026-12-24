@@ -26,14 +26,15 @@ Future<void> main() async {
   );
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
-  final authState = AuthState(FirebaseAuthService());
+  final preferencesStorage = PreferencesStorage();
+  final authState = AuthState(FirebaseAuthService(), preferencesStorage);
   final firestoreService = CloudFirestoreService();
   final messagingService = MessagingService(
     messaging: FirebaseMessaging.instance,
     firestore: firestoreService,
     messengerKey: scaffoldMessengerKey,
   );
-  final themeState = ThemeState(PreferencesStorage());
+  final themeState = ThemeState(preferencesStorage);
   final readingListState = ReadingListState(
     LocalDatabase.instance,
     firestoreService,
@@ -49,25 +50,45 @@ Future<void> main() async {
   );
   await Future.wait([
     themeState.load(),
+    authState.loadSavedNim(),
     readingListState.load(),
     catalogState.loadCached(),
     reviewState.load(),
     messagingService.initialize().catchError((_) {}),
   ]);
 
+  String lastFetchedNimUid = '';
+
   void syncUserBinding() {
-    readingListState.bindUser(authState.uid);
-    reviewState.bindUser(authState.uid);
-    messagingService.syncTokenForUser(authState.uid);
-    if (authState.isLoggedIn && authState.uid.isNotEmpty) {
-      firestoreService
-          .saveUserProfile(
-            uid: authState.uid,
-            email: authState.email,
-            displayName: authState.displayName,
-            nim: authState.nim,
-          )
-          .catchError((_) {});
+    final uid = authState.uid;
+    readingListState.bindUser(uid);
+    reviewState.bindUser(uid);
+    messagingService.syncTokenForUser(uid);
+    if (!authState.isLoggedIn || uid.isEmpty) {
+      lastFetchedNimUid = '';
+      return;
+    }
+    firestoreService
+        .saveUserProfile(
+          uid: uid,
+          email: authState.email,
+          displayName: authState.displayName,
+          nim: authState.nim,
+        )
+        .catchError((Object e) {
+          debugPrint('Gagal menyimpan profil ke Firestore: $e');
+        });
+    if (authState.nim.isEmpty && lastFetchedNimUid != uid) {
+      lastFetchedNimUid = uid;
+      firestoreService.fetchUserNim(uid).then((savedNim) {
+        if (authState.uid == uid &&
+            savedNim != null &&
+            savedNim.trim().isNotEmpty) {
+          authState.setNim(savedNim);
+        }
+      }).catchError((Object e) {
+        debugPrint('Gagal memuat NIM dari Firestore: $e');
+      });
     }
   }
 

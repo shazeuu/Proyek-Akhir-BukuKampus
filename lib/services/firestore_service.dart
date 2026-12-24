@@ -12,6 +12,8 @@ abstract class FirestoreServiceBase {
     String nim = '',
   });
 
+  Future<String?> fetchUserNim(String uid);
+
   Future<void> saveFcmToken({
     required String uid,
     required String token,
@@ -54,15 +56,24 @@ class CloudFirestoreService implements FirestoreServiceBase {
     required String displayName,
     String nim = '',
   }) async {
-    await _userDoc(uid).set(
-      {
-        'email': email,
-        'displayName': displayName,
-        'nim': nim,
-        'updatedAt': DateTime.now().toIso8601String(),
-      },
-      SetOptions(merge: true),
-    );
+    final cleanNim = nim.trim();
+    final data = <String, dynamic>{
+      'email': email,
+      'displayName': displayName,
+      'updatedAt': DateTime.now().toIso8601String(),
+    };
+    if (cleanNim.isNotEmpty) {
+      data['nim'] = cleanNim;
+    }
+    await _userDoc(uid).set(data, SetOptions(merge: true));
+  }
+
+  @override
+  Future<String?> fetchUserNim(String uid) async {
+    final snapshot = await _userDoc(uid).get();
+    final value = snapshot.data()?['nim']?.toString().trim();
+    if (value == null || value.isEmpty) return null;
+    return value;
   }
 
   @override

@@ -7,6 +7,8 @@ class PreferencesStorage {
   static const String _keySearchHistory = 'search_history';
   static const String _keyLastSeenNotificationAt = 'last_seen_notification_at';
   static const String _keyClearedNotificationsAt = 'cleared_notifications_at';
+  static const String _keyUserNimPrefix = 'user_nim_';
+  static const String _keyUserNimEmailPrefix = 'user_nim_email_';
 
   Future<bool> readDarkMode() async {
     final prefs = await SharedPreferences.getInstance();
@@ -61,5 +63,42 @@ class PreferencesStorage {
   Future<void> saveClearedNotificationsAt(DateTime time) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_keyClearedNotificationsAt, time.toIso8601String());
+  }
+
+  Future<void> saveUserNim({
+    required String uid,
+    required String email,
+    required String nim,
+  }) async {
+    final cleanNim = nim.trim();
+    if (cleanNim.isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    final cleanUid = uid.trim();
+    final cleanEmail = email.trim().toLowerCase();
+    if (cleanUid.isNotEmpty) {
+      await prefs.setString('$_keyUserNimPrefix$cleanUid', cleanNim);
+    }
+    if (cleanEmail.isNotEmpty) {
+      await prefs.setString('$_keyUserNimEmailPrefix$cleanEmail', cleanNim);
+    }
+  }
+
+  Future<String?> readUserNim({
+    required String uid,
+    String email = '',
+  }) async {
+    final prefs = await SharedPreferences.getInstance();
+    final cleanUid = uid.trim();
+    if (cleanUid.isNotEmpty) {
+      final byUid = prefs.getString('$_keyUserNimPrefix$cleanUid')?.trim();
+      if (byUid != null && byUid.isNotEmpty) return byUid;
+    }
+    final cleanEmail = email.trim().toLowerCase();
+    if (cleanEmail.isNotEmpty) {
+      final byEmail =
+          prefs.getString('$_keyUserNimEmailPrefix$cleanEmail')?.trim();
+      if (byEmail != null && byEmail.isNotEmpty) return byEmail;
+    }
+    return null;
   }
 }

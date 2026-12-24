@@ -321,7 +321,7 @@ class ProfilePage extends StatelessWidget {
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Mahasiswa · Teknik Informatika',
+                                'Mahasiswa',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(

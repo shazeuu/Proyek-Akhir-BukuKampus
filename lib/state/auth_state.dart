@@ -3,21 +3,26 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../services/auth_service.dart';
+import '../storage/preferences_storage.dart';
 
 /// Mengelola status autentikasi pengguna dengan dukungan Firebase Auth & sesi persisten.
 class AuthState extends ChangeNotifier {
-  AuthState([this._service]) {
+  AuthState([this._service, this._storage]) {
     final service = _service;
     if (service != null) {
       _applyUser(service.currentUser);
       _authSub = service.authStateChanges.listen((user) {
         _applyUser(user);
+        if (_isLoggedIn && _nim.isEmpty) {
+          loadSavedNim();
+        }
         notifyListeners();
       });
     }
   }
 
   final AuthServiceBase? _service;
+  final PreferencesStorage? _storage;
   StreamSubscription<AuthUser?>? _authSub;
 
   bool _isLoggedIn = false;
@@ -33,6 +38,32 @@ class AuthState extends ChangeNotifier {
   String get email => _email;
   String get displayName => _displayName;
   String get nim => _nim;
+
+  /// Menyimpan nilai NIM pengguna yang dimuat dari Cloud Firestore atau penyimpanan lokal.
+  void setNim(String value) {
+    final clean = value.trim();
+    if (clean == _nim) return;
+    _nim = clean;
+    if (clean.isNotEmpty && (_uid.isNotEmpty || _email.isNotEmpty)) {
+      _storage?.saveUserNim(uid: _uid, email: _email, nim: clean);
+    }
+    notifyListeners();
+  }
+
+  /// Memuat NIM tersimpan di perangkat untuk akun yang sedang login.
+  Future<void> loadSavedNim() async {
+    final storage = _storage;
+    if (storage == null || !_isLoggedIn || (_uid.isEmpty && _email.isEmpty)) {
+      return;
+    }
+    if (_nim.isNotEmpty) return;
+    final targetUid = _uid;
+    final saved = await storage.readUserNim(uid: _uid, email: _email);
+    if (saved != null && saved.isNotEmpty && _uid == targetUid && _nim.isEmpty) {
+      _nim = saved;
+      notifyListeners();
+    }
+  }
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
 
@@ -87,6 +118,7 @@ class AuthState extends ChangeNotifier {
           : cleanEmail;
       _isLoggedIn = true;
       _errorMessage = null;
+      await loadSavedNim();
       notifyListeners();
       return true;
     }
@@ -97,6 +129,7 @@ class AuthState extends ChangeNotifier {
     try {
       final user = await _service.signIn(email: cleanEmail, password: password);
       _applyUser(user);
+      await loadSavedNim();
       return true;
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
@@ -124,12 +157,14 @@ class AuthState extends ChangeNotifier {
       _nim = cleanNim;
       _isLoggedIn = true;
       _errorMessage = null;
+      await _storage?.saveUserNim(uid: _uid, email: _email, nim: cleanNim);
       notifyListeners();
       return true;
     }
 
     _isLoading = true;
     _errorMessage = null;
+    _nim = cleanNim;
     notifyListeners();
     try {
       final user = await _service.register(
@@ -137,10 +172,18 @@ class AuthState extends ChangeNotifier {
         email: cleanEmail,
         password: password,
       );
-      _nim = cleanNim;
       _applyUser(user);
+      if (cleanNim.isNotEmpty) {
+        _nim = cleanNim;
+        await _storage?.saveUserNim(
+          uid: user.uid,
+          email: user.email,
+          nim: cleanNim,
+        );
+      }
       return true;
     } catch (e) {
+      _nim = '';
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
       return false;
     } finally {

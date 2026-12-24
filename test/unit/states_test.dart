@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:buku_kampus/models/book.dart';
 import 'package:buku_kampus/models/reading_item.dart';
@@ -13,6 +14,7 @@ import 'package:buku_kampus/state/catalog_state.dart';
 import 'package:buku_kampus/state/reading_list_state.dart';
 import 'package:buku_kampus/state/review_state.dart';
 import 'package:buku_kampus/state/theme_state.dart';
+import 'package:buku_kampus/storage/preferences_storage.dart';
 
 import '../helpers/fakes.dart';
 
@@ -47,6 +49,36 @@ void main() {
       await state.logout();
       expect(state.isLoggedIn, isFalse);
       expect(state.uid, isEmpty);
+    });
+
+    test('AuthState menyimpan dan memulihkan NIM setelah logout dan login ulang', () async {
+      SharedPreferences.setMockInitialValues({});
+      final fakeAuth = FakeAuthService();
+      final storage = PreferencesStorage();
+      final state = AuthState(fakeAuth, storage);
+      addTearDown(() {
+        state.dispose();
+        fakeAuth.dispose();
+      });
+
+      final registered = await state.register(
+        name: 'Siti Rahmadani',
+        email: 'ama@ith.ac.id',
+        password: 'password123',
+        nim: '241011061',
+      );
+      expect(registered, isTrue);
+      expect(state.nim, '241011061');
+
+      await state.logout();
+      expect(state.nim, isEmpty);
+
+      final loggedIn = await state.login(
+        email: 'ama@ith.ac.id',
+        password: 'password123',
+      );
+      expect(loggedIn, isTrue);
+      expect(state.nim, '241011061');
     });
 
     test('ReadingListState menyinkronkan save, updateStatus, dan remove ke FakeFirestoreService', () async {

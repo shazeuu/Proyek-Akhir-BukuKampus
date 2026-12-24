@@ -131,13 +131,21 @@ class FakeFirestoreService implements FirestoreServiceBase {
     required String displayName,
     String nim = '',
   }) async {
+    final cleanNim = nim.trim();
     profiles[uid] = {
       ...?profiles[uid],
       'email': email,
       'displayName': displayName,
-      'nim': nim,
+      if (cleanNim.isNotEmpty) 'nim': cleanNim,
       'updatedAt': DateTime.now().toIso8601String(),
     };
+  }
+
+  @override
+  Future<String?> fetchUserNim(String uid) async {
+    final value = profiles[uid]?['nim']?.toString().trim();
+    if (value == null || value.isEmpty) return null;
+    return value;
   }
 
   @override
