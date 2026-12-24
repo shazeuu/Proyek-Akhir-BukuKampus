@@ -123,7 +123,7 @@ flutter_launcher_icons:
   ios: false
   image_path: "assets/images/Logo-BukuKampus.png"
   adaptive_icon_background: "#FFF9ED"
-  adaptive_icon_foreground: "assets/images/Logo-BukuKampus.png"
+  adaptive_icon_foreground: "assets/images/LogoBukuKampus.png"
 
 flutter_native_splash:
   color: "#FFF9ED"
