@@ -535,7 +535,7 @@ class _BookDetailPageState extends State<BookDetailPage> {
                       child: Row(
                         children: [
                           _InfoTag(
-                            label: '6 Bab',
+                            label: '5 Bab',
                             bgColor: buttonBgColor,
                             textColor: secondaryTextColor,
                           ),

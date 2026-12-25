@@ -104,7 +104,7 @@ class _ReadBookPageState extends State<ReadBookPage> {
       shortLabel: 'Bab 5',
       dropdownLabel: 'Bab 5 · Graf & Pohon',
       reviewLabel: 'Bab 5 • Graf & Pohon',
-      eyebrow: 'Bab 5 · Halaman 106',
+      eyebrow: 'Bab 5 · Halaman 128',
       title: 'Graf, BFS, DFS, dan Pohon Rentang',
       pageText: 'Hal. 128 dari 128 · 100%',
       bottomIndicator: 'Bab 5 · 128/128',

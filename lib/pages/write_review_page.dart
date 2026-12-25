@@ -29,12 +29,11 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
   final TextEditingController contentController = TextEditingController();
 
   final List<String> chapterOptions = const [
-    'Bab 1 • Pengantar',
-    'Bab 2 • Konsep Dasar',
-    'Bab 3 • Navigasi & Rekursi',
+    'Bab 1 • Pengantar Algoritma',
+    'Bab 2 • Kompleksitas Waktu',
+    'Bab 3 • Rekursi & Divide and Conquer',
     'Bab 4 • Struktur Data Dasar',
-    'Bab 5 • Graf & Algoritma',
-    'Bab 6 • Rangkuman Akhir',
+    'Bab 5 • Graf & Pohon',
   ];
 
   String? selectedBookId;

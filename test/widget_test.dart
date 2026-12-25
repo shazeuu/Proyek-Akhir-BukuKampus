@@ -16,7 +16,7 @@ void main() {
     // Isi email & kata sandi valid lalu masuk
     await tester.enterText(
       find.byKey(const Key('login_email')),
-      'hadrian@ith.ac.id',
+      'hadrian@mahasiswa.ith.ac.id',
     );
     await tester.enterText(
       find.byKey(const Key('login_password')),

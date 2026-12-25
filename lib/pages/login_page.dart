@@ -21,11 +21,35 @@ class _LoginPageState extends State<LoginPage> {
   bool obscurePassword = true;
   bool isRegisterMode = false;
 
+  void showErrorSnackBar(String message) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          backgroundColor:
+              isDark ? AppColors.darkErrorContainer : AppColors.error,
+          content: Text(
+            message,
+            style: TextStyle(
+              color: isDark ? AppColors.darkError : Colors.white,
+            ),
+          ),
+        ),
+      );
+  }
+
   Future<void> submitAuth() async {
-    if (!formKey.currentState!.validate()) return;
+    final registeredEmail = emailController.text.trim();
+    if (!formKey.currentState!.validate()) {
+      if (registeredEmail.isNotEmpty &&
+          !AuthState.isValidCampusEmail(registeredEmail)) {
+        showErrorSnackBar(AuthState.invalidCampusEmailMessage);
+      }
+      return;
+    }
 
     final auth = context.read<AuthState>();
-    final registeredEmail = emailController.text.trim();
     final bool ok;
     if (isRegisterMode) {
       ok = await auth.register(
@@ -54,11 +78,7 @@ class _LoginPageState extends State<LoginPage> {
     }
 
     if (!ok && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(auth.errorMessage ?? 'Autentikasi gagal.'),
-        ),
-      );
+      showErrorSnackBar(auth.errorMessage ?? 'Autentikasi gagal.');
     }
   }
 
@@ -76,12 +96,8 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> forgotPassword() async {
     final email = emailController.text.trim();
-    if (email.isEmpty || !email.contains('@')) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Masukkan alamat email kampus terlebih dahulu.'),
-        ),
-      );
+    if (!AuthState.isValidCampusEmail(email)) {
+      showErrorSnackBar(AuthState.invalidCampusEmailMessage);
       return;
     }
 
@@ -89,13 +105,13 @@ class _LoginPageState extends State<LoginPage> {
     final ok = await auth.sendPasswordReset(email);
     if (!mounted) return;
 
+    if (!ok) {
+      showErrorSnackBar(auth.errorMessage ?? 'Gagal mengirim tautan reset.');
+      return;
+    }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(
-          ok
-              ? 'Tautan reset kata sandi telah dikirim ke $email.'
-              : (auth.errorMessage ?? 'Gagal mengirim tautan reset.'),
-        ),
+        content: Text('Tautan reset kata sandi telah dikirim ke $email.'),
       ),
     );
   }
@@ -461,8 +477,8 @@ class _LoginPageState extends State<LoginPage> {
                               validator: (value) {
                                 final text = value?.trim() ?? '';
                                 if (text.isEmpty) return 'Email wajib diisi';
-                                if (!text.contains('@')) {
-                                  return 'Format email tidak valid';
+                                if (!AuthState.isValidCampusEmail(text)) {
+                                  return AuthState.invalidCampusEmailMessage;
                                 }
                                 return null;
                               },

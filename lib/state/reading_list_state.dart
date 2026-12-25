@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/book.dart';
@@ -16,6 +18,7 @@ class ReadingListState extends ChangeNotifier {
 
   String _uid = '';
   Stream<List<ReadingItem>>? _cloudStream;
+  StreamSubscription<List<ReadingItem>>? _cloudSub;
 
   List<ReadingItem> _items = [];
 
@@ -32,15 +35,31 @@ class ReadingListState extends ChangeNotifier {
   void bindUser(String uid) {
     final cleanUid = uid.trim();
     if (cleanUid == _uid) return;
+    _cloudSub?.cancel();
+    _cloudSub = null;
     _uid = cleanUid;
+    _items = [];
+    _lastChapterByBookId.clear();
     if (_uid.isNotEmpty && _firestore != null) {
       _cloudStream = _firestore.watchReadingList(_uid).asBroadcastStream();
+      _cloudSub = _cloudStream!.listen((cloudItems) {
+        final cloudIds = cloudItems.map((item) => item.bookId).toSet();
+        final unsyncedLocal = _items
+            .where((item) => !item.isSynced && !cloudIds.contains(item.bookId))
+            .toList();
+        _items = [...unsyncedLocal, ...cloudItems];
+        notifyListeners();
+      });
     } else {
       _cloudStream = null;
-      _items = [];
-      _lastChapterByBookId.clear();
     }
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _cloudSub?.cancel();
+    super.dispose();
   }
 
   void _syncUpsert(ReadingItem item) {

@@ -29,18 +29,18 @@ void main() {
       });
 
       final ok = await state.login(
-        email: 'hadrian@ith.ac.id',
+        email: 'hadrian@mahasiswa.ith.ac.id',
         password: 'password123',
       );
       expect(ok, isTrue);
       expect(state.isLoggedIn, isTrue);
-      expect(state.uid, 'uid_hadrian@ith.ac.id');
+      expect(state.uid, 'uid_hadrian@mahasiswa.ith.ac.id');
       expect(state.initials, isNotEmpty);
 
       fakeAuth.shouldFail = true;
       fakeAuth.failureMessage = 'Kata sandi salah.';
       final failed = await state.login(
-        email: 'hadrian@ith.ac.id',
+        email: 'hadrian@mahasiswa.ith.ac.id',
         password: 'salah',
       );
       expect(failed, isFalse);
@@ -63,7 +63,7 @@ void main() {
 
       final registered = await state.register(
         name: 'Siti Rahmadani',
-        email: 'ama@ith.ac.id',
+        email: 'ama@mahasiswa.ith.ac.id',
         password: 'password123',
         nim: '241011061',
       );
@@ -72,7 +72,7 @@ void main() {
       expect(state.nim, isEmpty);
 
       final firstLogin = await state.login(
-        email: 'ama@ith.ac.id',
+        email: 'ama@mahasiswa.ith.ac.id',
         password: 'password123',
       );
       expect(firstLogin, isTrue);
@@ -82,11 +82,58 @@ void main() {
       expect(state.nim, isEmpty);
 
       final loggedIn = await state.login(
-        email: 'ama@ith.ac.id',
+        email: 'ama@mahasiswa.ith.ac.id',
         password: 'password123',
       );
       expect(loggedIn, isTrue);
       expect(state.nim, '241011061');
+    });
+
+    test('AuthState menolak pendaftaran dan login selain email @mahasiswa.ith.ac.id', () async {
+      final fakeAuth = FakeAuthService();
+      final state = AuthState(fakeAuth);
+      addTearDown(() {
+        state.dispose();
+        fakeAuth.dispose();
+      });
+
+      final badRegister = await state.register(
+        name: 'Pengguna Luar',
+        email: 'bukan.kampus@gmail.com',
+        password: 'password123',
+        nim: '241011099',
+      );
+      expect(badRegister, isFalse);
+      expect(state.errorMessage, AuthState.invalidCampusEmailMessage);
+      expect(state.isLoggedIn, isFalse);
+
+      final badDomainRegister = await state.register(
+        name: 'Pengguna Luar',
+        email: 'user@ith.ac.id',
+        password: 'password123',
+        nim: '241011099',
+      );
+      expect(badDomainRegister, isFalse);
+      expect(state.errorMessage, AuthState.invalidCampusEmailMessage);
+
+      final badLogin = await state.login(
+        email: 'bukan.kampus@gmail.com',
+        password: 'password123',
+      );
+      expect(badLogin, isFalse);
+      expect(state.errorMessage, AuthState.invalidCampusEmailMessage);
+      expect(state.isLoggedIn, isFalse);
+
+      final badLocalPart = await state.login(
+        email: '@mahasiswa.ith.ac.id',
+        password: 'password123',
+      );
+      expect(badLocalPart, isFalse);
+      expect(state.errorMessage, AuthState.invalidCampusEmailMessage);
+
+      final badReset = await state.sendPasswordReset('bukan.kampus@gmail.com');
+      expect(badReset, isFalse);
+      expect(state.errorMessage, AuthState.invalidCampusEmailMessage);
     });
 
     test('ReadingListState menyinkronkan save, updateStatus, dan remove ke FakeFirestoreService', () async {
@@ -242,6 +289,62 @@ void main() {
       expect(reviewState.reviewsForBook('ol_flutter_apprentice'), isEmpty);
       expect(reviewState.reviewsForBook('ol_clean_code'), isEmpty);
       expect(readingState.allItems, isEmpty);
+    });
+
+    test('ReadingListState memulihkan daftar bacaan dari cloudStream setelah logout dan login ulang', () async {
+      final fakeFirestore = FakeFirestoreService();
+      addTearDown(fakeFirestore.dispose);
+
+      final state = ReadingListState(null, fakeFirestore);
+      addTearDown(state.dispose);
+
+      await fakeFirestore.upsertReadingItem(
+        'uid_a',
+        ReadingItem(
+          bookId: 'ol_restore',
+          title: 'Buku Tersinkron Cloud',
+          author: 'Penulis Uji',
+          publishYear: 2026,
+          status: ReadingStatus.sedangDibaca,
+          updatedAt: DateTime(2026, 12, 25, 10, 0),
+          isSynced: true,
+        ),
+      );
+
+      state.bindUser('uid_a');
+      await Future<void>.delayed(Duration.zero);
+      expect(state.allItems.any((item) => item.bookId == 'ol_restore'), isTrue);
+
+      // Logout mengosongkan memori lokal
+      state.bindUser('');
+      expect(state.allItems, isEmpty);
+
+      // Login ulang memulihkan daftar bacaan dari Firestore
+      state.bindUser('uid_a');
+      await Future<void>.delayed(Duration.zero);
+      expect(state.allItems.any((item) => item.bookId == 'ol_restore'), isTrue);
+    });
+
+    test('ThemeState memisahkan status hapus notifikasi per akun', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = PreferencesStorage();
+      final state = ThemeState(storage);
+      addTearDown(state.dispose);
+
+      final clearedTime = DateTime.now();
+      await state.bindUser('uid_a');
+      state.clearNotifications(clearedTime);
+      await Future<void>.delayed(Duration.zero);
+      final savedA = state.clearedNotificationsAt;
+      expect(savedA, isNotNull);
+
+      // Akun B tidak ikut mewarisi waktu hapus notifikasi milik Akun A
+      await state.bindUser('uid_b');
+      expect(state.clearedNotificationsAt, isNull);
+
+      // Kembali ke Akun A memulihkan waktu hapus Akun A
+      await state.bindUser('uid_a');
+      expect(state.clearedNotificationsAt, savedA);
     });
 
     test('CatalogState pencarian via OpenLibraryService dan clearSearch mengembalikan katalog awal', () async {

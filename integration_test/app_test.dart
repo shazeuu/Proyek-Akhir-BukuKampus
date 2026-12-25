@@ -17,7 +17,7 @@ void main() {
     expect(find.text('Selamat datang!'), findsOneWidget);
     await tester.enterText(
       find.byKey(const Key('login_email')),
-      'hadrian@ith.ac.id',
+      'hadrian@mahasiswa.ith.ac.id',
     );
     await tester.enterText(
       find.byKey(const Key('login_password')),
@@ -35,12 +35,16 @@ void main() {
     expect(find.text('Ulasan'), findsOneWidget);
     expect(find.text('Profil'), findsOneWidget);
 
-    // 3. Buka Detail Buku dari katalog lalu kembali
+    // 3. Buka Detail Buku dari katalog, simpan ke Riwayat, lalu kembali
     await tester.ensureVisible(find.text('Flutter Apprentice').first);
     await tester.tap(find.text('Flutter Apprentice').first);
     await tester.pumpAndSettle();
     expect(find.text('Detail Buku'), findsOneWidget);
     expect(find.byKey(const Key('detail_save_status')), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Simpan ke Riwayat'));
+    await tester.tap(find.text('Simpan ke Riwayat'));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byTooltip('Kembali'));
     await tester.pumpAndSettle();
@@ -60,7 +64,7 @@ void main() {
     // 6. Navigasi ke tab Profil
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
-    expect(find.text('hadrian@ith.ac.id'), findsOneWidget);
+    expect(find.text('hadrian@mahasiswa.ith.ac.id'), findsOneWidget);
     expect(find.byKey(const Key('profile_dark_mode_switch')), findsOneWidget);
   });
 }

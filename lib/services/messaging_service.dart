@@ -111,7 +111,14 @@ class MessagingService extends ChangeNotifier {
 
   /// Menyimpan token FCM ke dokumen `users/{uid}` di Firestore setiap user login.
   void syncTokenForUser(String uid) {
-    _uid = uid.trim();
+    final cleanUid = uid.trim();
+    if (cleanUid != _uid) {
+      _uid = cleanUid;
+      if (_receivedMessages.isNotEmpty) {
+        _receivedMessages.clear();
+        notifyListeners();
+      }
+    }
     if (_uid.isNotEmpty) {
       _persistToken();
     }

@@ -30,43 +30,55 @@ class PreferencesStorage {
     await prefs.setBool(_keyGridView, value);
   }
 
-  String _searchHistoryKey(String uid) {
+  String _scopedKey(String baseKey, String uid) {
     final cleanUid = uid.trim();
-    return cleanUid.isEmpty ? _keySearchHistory : '${_keySearchHistory}_$cleanUid';
+    return cleanUid.isEmpty ? baseKey : '${baseKey}_$cleanUid';
   }
 
   Future<List<String>> readSearchHistory({String uid = ''}) async {
     final prefs = await SharedPreferences.getInstance();
-    return prefs.getStringList(_searchHistoryKey(uid)) ?? const [];
+    return prefs.getStringList(_scopedKey(_keySearchHistory, uid)) ?? const [];
   }
 
   Future<void> saveSearchHistory(List<String> items, {String uid = ''}) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_searchHistoryKey(uid), items);
+    await prefs.setStringList(_scopedKey(_keySearchHistory, uid), items);
   }
 
-  Future<DateTime?> readLastSeenNotificationAt() async {
+  Future<DateTime?> readLastSeenNotificationAt({String uid = ''}) async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_keyLastSeenNotificationAt);
+    final raw = prefs.getString(_scopedKey(_keyLastSeenNotificationAt, uid));
     if (raw == null || raw.isEmpty) return null;
     return DateTime.tryParse(raw);
   }
 
-  Future<void> saveLastSeenNotificationAt(DateTime time) async {
+  Future<void> saveLastSeenNotificationAt(
+    DateTime time, {
+    String uid = '',
+  }) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyLastSeenNotificationAt, time.toIso8601String());
+    await prefs.setString(
+      _scopedKey(_keyLastSeenNotificationAt, uid),
+      time.toIso8601String(),
+    );
   }
 
-  Future<DateTime?> readClearedNotificationsAt() async {
+  Future<DateTime?> readClearedNotificationsAt({String uid = ''}) async {
     final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_keyClearedNotificationsAt);
+    final raw = prefs.getString(_scopedKey(_keyClearedNotificationsAt, uid));
     if (raw == null || raw.isEmpty) return null;
     return DateTime.tryParse(raw);
   }
 
-  Future<void> saveClearedNotificationsAt(DateTime time) async {
+  Future<void> saveClearedNotificationsAt(
+    DateTime time, {
+    String uid = '',
+  }) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_keyClearedNotificationsAt, time.toIso8601String());
+    await prefs.setString(
+      _scopedKey(_keyClearedNotificationsAt, uid),
+      time.toIso8601String(),
+    );
   }
 
   Future<void> saveUserNim({

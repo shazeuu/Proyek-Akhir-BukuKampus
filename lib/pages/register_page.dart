@@ -129,13 +129,15 @@ class _RegisterPageState extends State<RegisterPage> {
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
                         labelText: 'Email',
-                        hintText: 'nama@ith.ac.id',
+                        hintText: 'nama@mahasiswa.ith.ac.id',
                         prefixIcon: Icon(Icons.email_outlined),
                       ),
                       validator: (value) {
                         final v = value?.trim() ?? '';
                         if (v.isEmpty) return 'Email wajib diisi';
-                        if (!v.contains('@')) return 'Format email tidak valid';
+                        if (!AuthState.isValidCampusEmail(v)) {
+                          return AuthState.invalidCampusEmailMessage;
+                        }
                         return null;
                       },
                     ),

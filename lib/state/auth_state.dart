@@ -23,6 +23,23 @@ class AuthState extends ChangeNotifier {
     }
   }
 
+  static const String allowedEmailDomain = '@mahasiswa.ith.ac.id';
+  static const String invalidCampusEmailMessage =
+      'Gunakan email dengan format @mahasiswa.ith.ac.id';
+
+  /// Memastikan alamat email memakai domain resmi @mahasiswa.ith.ac.id.
+  static bool isValidCampusEmail(String email) {
+    final normalized = email.trim().toLowerCase();
+    if (!normalized.endsWith(allowedEmailDomain)) return false;
+    final localPart = normalized.substring(
+      0,
+      normalized.length - allowedEmailDomain.length,
+    );
+    return localPart.isNotEmpty &&
+        !localPart.contains('@') &&
+        !RegExp(r'\s').hasMatch(localPart);
+  }
+
   final AuthServiceBase? _service;
   final PreferencesStorage? _storage;
   final FirestoreServiceBase? _firestore;
@@ -114,6 +131,11 @@ class AuthState extends ChangeNotifier {
     String password = '',
   }) async {
     final cleanEmail = email.trim();
+    if (!isValidCampusEmail(cleanEmail)) {
+      _errorMessage = invalidCampusEmailMessage;
+      notifyListeners();
+      return false;
+    }
     if (_service == null) {
       _uid = 'local_${cleanEmail.hashCode}';
       _email = cleanEmail;
@@ -153,6 +175,12 @@ class AuthState extends ChangeNotifier {
     final cleanName = name.trim();
     final cleanEmail = email.trim();
     final cleanNim = nim.trim();
+
+    if (!isValidCampusEmail(cleanEmail)) {
+      _errorMessage = invalidCampusEmailMessage;
+      notifyListeners();
+      return false;
+    }
 
     if (_service == null) {
       final localUid = 'local_${cleanEmail.hashCode}';
@@ -214,6 +242,11 @@ class AuthState extends ChangeNotifier {
 
   Future<bool> sendPasswordReset(String email) async {
     final cleanEmail = email.trim();
+    if (!isValidCampusEmail(cleanEmail)) {
+      _errorMessage = invalidCampusEmailMessage;
+      notifyListeners();
+      return false;
+    }
     if (_service == null) {
       return true;
     }
