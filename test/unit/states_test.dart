@@ -68,6 +68,14 @@ void main() {
         nim: '241011061',
       );
       expect(registered, isTrue);
+      expect(state.isLoggedIn, isFalse);
+      expect(state.nim, isEmpty);
+
+      final firstLogin = await state.login(
+        email: 'ama@ith.ac.id',
+        password: 'password123',
+      );
+      expect(firstLogin, isTrue);
       expect(state.nim, '241011061');
 
       await state.logout();
@@ -211,6 +219,12 @@ void main() {
       );
 
       final state = CatalogState(api: OpenLibraryService(client: client));
+      expect(state.query, isEmpty);
+      expect(state.isFromCache, isFalse);
+      expect(state.cacheNotice, isNull);
+      expect(state.books.any((b) => b.title == 'Flutter Apprentice'), isTrue);
+      expect(state.books.any((b) => b.title == 'Clean Code'), isTrue);
+
       final results = await state.search('refactoring');
       expect(results, hasLength(1));
       expect(state.books.first.title, 'Refactoring');

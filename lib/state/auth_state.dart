@@ -3,15 +3,17 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../services/auth_service.dart';
+import '../services/firestore_service.dart';
 import '../storage/preferences_storage.dart';
 
 /// Mengelola status autentikasi pengguna dengan dukungan Firebase Auth & sesi persisten.
 class AuthState extends ChangeNotifier {
-  AuthState([this._service, this._storage]) {
+  AuthState([this._service, this._storage, this._firestore]) {
     final service = _service;
     if (service != null) {
       _applyUser(service.currentUser);
       _authSub = service.authStateChanges.listen((user) {
+        if (_isRegistering) return;
         _applyUser(user);
         if (_isLoggedIn && _nim.isEmpty) {
           loadSavedNim();
@@ -23,9 +25,11 @@ class AuthState extends ChangeNotifier {
 
   final AuthServiceBase? _service;
   final PreferencesStorage? _storage;
+  final FirestoreServiceBase? _firestore;
   StreamSubscription<AuthUser?>? _authSub;
 
   bool _isLoggedIn = false;
+  bool _isRegistering = false;
   String _uid = '';
   String _email = '';
   String _displayName = '';
@@ -151,20 +155,23 @@ class AuthState extends ChangeNotifier {
     final cleanNim = nim.trim();
 
     if (_service == null) {
-      _uid = 'local_${cleanEmail.hashCode}';
-      _displayName = cleanName;
-      _email = cleanEmail;
-      _nim = cleanNim;
-      _isLoggedIn = true;
+      final localUid = 'local_${cleanEmail.hashCode}';
+      if (cleanNim.isNotEmpty) {
+        await _storage?.saveUserNim(
+          uid: localUid,
+          email: cleanEmail,
+          nim: cleanNim,
+        );
+      }
+      _applyUser(null);
       _errorMessage = null;
-      await _storage?.saveUserNim(uid: _uid, email: _email, nim: cleanNim);
       notifyListeners();
       return true;
     }
 
+    _isRegistering = true;
     _isLoading = true;
     _errorMessage = null;
-    _nim = cleanNim;
     notifyListeners();
     try {
       final user = await _service.register(
@@ -172,21 +179,34 @@ class AuthState extends ChangeNotifier {
         email: cleanEmail,
         password: password,
       );
-      _applyUser(user);
       if (cleanNim.isNotEmpty) {
-        _nim = cleanNim;
         await _storage?.saveUserNim(
           uid: user.uid,
           email: user.email,
           nim: cleanNim,
         );
       }
+      if (_firestore != null) {
+        try {
+          await _firestore.saveUserProfile(
+            uid: user.uid,
+            email: user.email,
+            displayName: cleanName.isNotEmpty ? cleanName : user.displayName,
+            nim: cleanNim,
+          );
+        } catch (e) {
+          debugPrint('Gagal menyimpan profil awal ke Firestore: $e');
+        }
+      }
+      await _service.signOut();
+      _applyUser(null);
       return true;
     } catch (e) {
-      _nim = '';
+      _applyUser(null);
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
       return false;
     } finally {
+      _isRegistering = false;
       _isLoading = false;
       notifyListeners();
     }

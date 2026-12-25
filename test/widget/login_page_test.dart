@@ -41,4 +41,67 @@ void main() {
     expect(find.text('Buat Akun'), findsOneWidget);
     expect(find.byKey(const Key('login_name')), findsOneWidget);
   });
+
+  testWidgets('Daftar akun menampilkan SnackBar dan kembali ke tab Masuk tanpa auto-login', (
+    WidgetTester tester,
+  ) async {
+    final fakeAuth = FakeAuthService();
+    final authState = AuthState(fakeAuth);
+    addTearDown(() {
+      authState.dispose();
+      fakeAuth.dispose();
+    });
+
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: authState,
+        child: const MaterialApp(home: LoginPage()),
+      ),
+    );
+
+    // Pindah ke mode Daftar Akun
+    await tester.ensureVisible(find.byKey(const Key('login_register_link')));
+    await tester.tap(find.byKey(const Key('login_register_link')));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(
+      find.byKey(const Key('login_name')),
+      'Siti Rahmadani',
+    );
+    await tester.enterText(
+      find.byKey(const Key('login_nim')),
+      '241011061',
+    );
+    await tester.enterText(
+      find.byKey(const Key('login_email')),
+      'ama@ith.ac.id',
+    );
+    await tester.enterText(
+      find.byKey(const Key('login_password')),
+      'rahasia123',
+    );
+
+    await tester.ensureVisible(find.byKey(const Key('login_submit')));
+    await tester.tap(find.byKey(const Key('login_submit')));
+    await tester.pumpAndSettle();
+
+    expect(authState.isLoggedIn, isFalse);
+    expect(
+      find.text(
+        'Akun berhasil didaftarkan! Silakan masuk menggunakan akun baru Anda.',
+      ),
+      findsOneWidget,
+    );
+    final emailField = tester.widget<TextFormField>(
+      find.byKey(const Key('login_email')),
+    );
+    expect(emailField.controller?.text, 'ama@ith.ac.id');
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('login_submit')),
+        matching: find.text('Masuk'),
+      ),
+      findsOneWidget,
+    );
+  });
 }

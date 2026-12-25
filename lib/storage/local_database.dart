@@ -5,8 +5,6 @@ import '../models/book.dart';
 import '../models/book_review.dart';
 import '../models/reading_item.dart';
 
-/// Mengelola database lokal SQLite (3 tabel sesuai Tabel 3 Proposal)
-/// dengan parameterized query untuk mendukung pola offline-first.
 class LocalDatabase {
   LocalDatabase._();
   static final LocalDatabase instance = LocalDatabase._();

@@ -25,17 +25,30 @@ class _LoginPageState extends State<LoginPage> {
     if (!formKey.currentState!.validate()) return;
 
     final auth = context.read<AuthState>();
+    final registeredEmail = emailController.text.trim();
     final bool ok;
     if (isRegisterMode) {
       ok = await auth.register(
         name: nameController.text.trim(),
         nim: nimController.text.trim(),
-        email: emailController.text.trim(),
+        email: registeredEmail,
         password: passwordController.text,
       );
+      if (ok && mounted) {
+        switchToMode(false);
+        emailController.text = registeredEmail;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Akun berhasil didaftarkan! Silakan masuk menggunakan akun baru Anda.',
+            ),
+          ),
+        );
+        return;
+      }
     } else {
       ok = await auth.login(
-        email: emailController.text.trim(),
+        email: registeredEmail,
         password: passwordController.text,
       );
     }

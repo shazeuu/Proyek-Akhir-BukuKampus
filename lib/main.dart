@@ -27,8 +27,12 @@ Future<void> main() async {
   FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
   final scaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
   final preferencesStorage = PreferencesStorage();
-  final authState = AuthState(FirebaseAuthService(), preferencesStorage);
   final firestoreService = CloudFirestoreService();
+  final authState = AuthState(
+    FirebaseAuthService(),
+    preferencesStorage,
+    firestoreService,
+  );
   final messagingService = MessagingService(
     messaging: FirebaseMessaging.instance,
     firestore: firestoreService,
@@ -52,7 +56,6 @@ Future<void> main() async {
     themeState.load(),
     authState.loadSavedNim(),
     readingListState.load(),
-    catalogState.loadCached(),
     reviewState.load(),
     messagingService.initialize().catchError((_) {}),
   ]);

@@ -151,10 +151,10 @@ class _WriteReviewPageState extends State<WriteReviewPage> {
 
     final message = editing != null
         ? (synced
-            ? 'Perubahan ulasan disimpan dan dikirim ke server.'
+            ? 'Perubahan ulasan berhasil disimpan.'
             : 'Offline: perubahan ulasan disimpan sebagai draf lokal.')
         : (synced
-            ? 'Ulasan berhasil disimpan dan dikirim ke server.'
+            ? 'Ulasan berhasil dibuat dan terkirim.'
             : 'Offline: ulasan disimpan sebagai draf lokal.');
 
     ScaffoldMessenger.of(context).showSnackBar(
