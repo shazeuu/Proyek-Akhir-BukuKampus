@@ -186,6 +186,7 @@ void main() {
       final state = ThemeState();
       expect(state.isDarkMode, isFalse);
       expect(state.isGridView, isFalse);
+      expect(state.searchHistory, isEmpty);
 
       state.setDarkMode(true);
       state.setGridView(true);
@@ -194,11 +195,53 @@ void main() {
 
       state.addSearchHistory('Algoritma');
       state.addSearchHistory('clean code');
-      expect(state.searchHistory.first, 'clean code');
+      state.addSearchHistory('algoritma');
+      expect(state.searchHistory.first, 'algoritma');
       expect(
         state.searchHistory.where((h) => h == 'algoritma').length,
         1,
       );
+      expect(state.searchHistory, ['algoritma', 'clean code']);
+    });
+
+    test('ThemeState memisahkan riwayat pencarian per akun dan kosong untuk akun baru', () async {
+      SharedPreferences.setMockInitialValues({});
+      final storage = PreferencesStorage();
+      final state = ThemeState(storage);
+      addTearDown(state.dispose);
+
+      // Akun A mulai kosong lalu menambah riwayat pencarian
+      await state.bindUser('uid_a');
+      expect(state.searchHistory, isEmpty);
+      state.addSearchHistory('flutter');
+      await Future<void>.delayed(Duration.zero);
+      expect(state.searchHistory, ['flutter']);
+
+      // Akun B (akun baru) harus kosong dan tidak mewarisi riwayat Akun A
+      await state.bindUser('uid_b');
+      expect(state.searchHistory, isEmpty);
+
+      // Kembali ke Akun A memulihkan riwayat Akun A
+      await state.bindUser('uid_a');
+      expect(state.searchHistory, ['flutter']);
+
+      // Logout mengosongkan riwayat di memori
+      await state.bindUser('');
+      expect(state.searchHistory, isEmpty);
+    });
+
+    test('ReviewState dan ReadingListState mulai kosong tanpa ulasan atau bacaan bawaan', () {
+      final reviewState = ReviewState();
+      final readingState = ReadingListState();
+      addTearDown(() {
+        reviewState.dispose();
+        readingState.dispose();
+      });
+
+      expect(reviewState.reviews, isEmpty);
+      expect(reviewState.reviewsForBook('ol_flutter_apprentice'), isEmpty);
+      expect(reviewState.reviewsForBook('ol_clean_code'), isEmpty);
+      expect(readingState.allItems, isEmpty);
     });
 
     test('CatalogState pencarian via OpenLibraryService dan clearSearch mengembalikan katalog awal', () async {

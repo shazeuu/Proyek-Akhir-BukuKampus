@@ -64,6 +64,7 @@ Future<void> main() async {
 
   void syncUserBinding() {
     final uid = authState.uid;
+    themeState.bindUser(uid);
     readingListState.bindUser(uid);
     reviewState.bindUser(uid);
     messagingService.syncTokenForUser(uid);

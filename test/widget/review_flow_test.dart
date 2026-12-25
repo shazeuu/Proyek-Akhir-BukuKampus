@@ -3,20 +3,41 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import 'package:buku_kampus/models/book.dart';
+import 'package:buku_kampus/models/book_review.dart';
 import 'package:buku_kampus/pages/review_page.dart';
 import 'package:buku_kampus/pages/write_review_page.dart';
 import 'package:buku_kampus/state/catalog_state.dart';
 import 'package:buku_kampus/state/review_state.dart';
 
+import '../helpers/fakes.dart';
+
 void main() {
   testWidgets('ReviewPage menampilkan tombol Sync & status Terkirim, WriteReviewPage membatasi pilihan buku', (
     WidgetTester tester,
   ) async {
+    final fakeFirestore = FakeFirestoreService();
+    addTearDown(fakeFirestore.dispose);
+
+    final reviewState = ReviewState(firestore: fakeFirestore);
+    addTearDown(reviewState.dispose);
+    reviewState.bindUser('uid_review_widget');
+    await fakeFirestore.upsertReview(
+      'uid_review_widget',
+      BookReview(
+        id: 'rev_widget_1',
+        bookId: 'ol_flutter_apprentice',
+        bookTitle: 'Flutter Apprentice',
+        content: '[Bab 1]\nPenjelasan widget mudah diikuti.',
+        createdAt: DateTime(2026, 12, 22, 10, 0),
+        isSynced: true,
+      ),
+    );
+
     await tester.pumpWidget(
       MultiProvider(
         providers: [
           ChangeNotifierProvider(create: (_) => CatalogState()),
-          ChangeNotifierProvider(create: (_) => ReviewState()),
+          ChangeNotifierProvider.value(value: reviewState),
         ],
         child: const MaterialApp(home: ReviewPage()),
       ),
@@ -37,7 +58,7 @@ void main() {
       MultiProvider(
         providers: [
           ChangeNotifierProvider(create: (_) => CatalogState()),
-          ChangeNotifierProvider(create: (_) => ReviewState()),
+          ChangeNotifierProvider.value(value: reviewState),
         ],
         child: const MaterialApp(
           home: WriteReviewPage(initialBook: targetBook),

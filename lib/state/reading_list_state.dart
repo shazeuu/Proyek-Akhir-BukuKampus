@@ -17,35 +17,7 @@ class ReadingListState extends ChangeNotifier {
   String _uid = '';
   Stream<List<ReadingItem>>? _cloudStream;
 
-  List<ReadingItem> _items = [
-    ReadingItem(
-      bookId: 'ol_flutter_apprentice',
-      title: 'Flutter Apprentice',
-      author: 'raywenderlich Team',
-      publishYear: 2021,
-      status: ReadingStatus.sedangDibaca,
-      updatedAt: DateTime(2026, 12, 18, 9, 0),
-      isSynced: true,
-    ),
-    ReadingItem(
-      bookId: 'ol_sistem_basis_data',
-      title: 'Pengantar Sistem Basis Data',
-      author: 'Abdul Kadir',
-      publishYear: 2020,
-      status: ReadingStatus.inginDibaca,
-      updatedAt: DateTime(2026, 12, 17, 14, 30),
-      isSynced: true,
-    ),
-    ReadingItem(
-      bookId: 'ol_clean_code',
-      title: 'Clean Code',
-      author: 'Robert C. Martin',
-      publishYear: 2008,
-      status: ReadingStatus.selesai,
-      updatedAt: DateTime(2026, 12, 15, 20, 0),
-      isSynced: true,
-    ),
-  ];
+  List<ReadingItem> _items = [];
 
   String _selectedStatus = statusSemua;
   final Map<String, int> _lastChapterByBookId = {};
@@ -65,6 +37,8 @@ class ReadingListState extends ChangeNotifier {
       _cloudStream = _firestore.watchReadingList(_uid).asBroadcastStream();
     } else {
       _cloudStream = null;
+      _items = [];
+      _lastChapterByBookId.clear();
     }
     notifyListeners();
   }

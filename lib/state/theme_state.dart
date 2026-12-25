@@ -10,7 +10,8 @@ class ThemeState extends ChangeNotifier {
 
   bool _isDarkMode = false;
   bool _isGridView = false;
-  List<String> _searchHistory = ['flutter', 'algoritma', 'basis data'];
+  String _boundUid = '';
+  List<String> _searchHistory = [];
   DateTime _lastSeenNotificationAt = DateTime.now();
   DateTime? _clearedNotificationsAt;
 
@@ -27,7 +28,11 @@ class ThemeState extends ChangeNotifier {
     if (storage == null) return;
     _isDarkMode = await storage.readDarkMode();
     _isGridView = await storage.readGridView();
-    _searchHistory = List.of(await storage.readSearchHistory());
+    if (_boundUid.isNotEmpty) {
+      _searchHistory = List.of(await storage.readSearchHistory(uid: _boundUid));
+    } else {
+      _searchHistory = [];
+    }
     final savedSeenAt = await storage.readLastSeenNotificationAt();
     if (savedSeenAt != null) {
       _lastSeenNotificationAt = savedSeenAt;
@@ -81,6 +86,21 @@ class ThemeState extends ChangeNotifier {
     _storage?.saveGridView(value);
   }
 
+  /// Mengikat riwayat pencarian ke akun aktif agar akun baru selalu mulai kosong.
+  Future<void> bindUser(String uid) async {
+    final cleanUid = uid.trim();
+    if (cleanUid == _boundUid) return;
+    _boundUid = cleanUid;
+    _searchHistory = [];
+    notifyListeners();
+    final storage = _storage;
+    if (cleanUid.isEmpty || storage == null) return;
+    final saved = await storage.readSearchHistory(uid: cleanUid);
+    if (_boundUid != cleanUid) return;
+    _searchHistory = List.of(saved);
+    notifyListeners();
+  }
+
   void addSearchHistory(String keyword) {
     final trimmed = keyword.trim().toLowerCase();
     if (trimmed.isEmpty) return;
@@ -90,13 +110,13 @@ class ThemeState extends ChangeNotifier {
       _searchHistory.removeLast();
     }
     notifyListeners();
-    _storage?.saveSearchHistory(_searchHistory);
+    _storage?.saveSearchHistory(_searchHistory, uid: _boundUid);
   }
 
   void removeSearchHistory(String keyword) {
     if (_searchHistory.remove(keyword)) {
       notifyListeners();
-      _storage?.saveSearchHistory(_searchHistory);
+      _storage?.saveSearchHistory(_searchHistory, uid: _boundUid);
     }
   }
 }

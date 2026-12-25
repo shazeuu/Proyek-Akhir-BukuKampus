@@ -30,15 +30,19 @@ class PreferencesStorage {
     await prefs.setBool(_keyGridView, value);
   }
 
-  Future<List<String>> readSearchHistory() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getStringList(_keySearchHistory) ??
-        const ['flutter', 'algoritma', 'basis data'];
+  String _searchHistoryKey(String uid) {
+    final cleanUid = uid.trim();
+    return cleanUid.isEmpty ? _keySearchHistory : '${_keySearchHistory}_$cleanUid';
   }
 
-  Future<void> saveSearchHistory(List<String> items) async {
+  Future<List<String>> readSearchHistory({String uid = ''}) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_keySearchHistory, items);
+    return prefs.getStringList(_searchHistoryKey(uid)) ?? const [];
+  }
+
+  Future<void> saveSearchHistory(List<String> items, {String uid = ''}) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_searchHistoryKey(uid), items);
   }
 
   Future<DateTime?> readLastSeenNotificationAt() async {

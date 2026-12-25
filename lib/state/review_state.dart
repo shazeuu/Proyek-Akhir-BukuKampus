@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../models/book_review.dart';
@@ -19,25 +21,9 @@ class ReviewState extends ChangeNotifier {
 
   String _uid = '';
   Stream<List<BookReview>>? _cloudStream;
+  StreamSubscription<List<BookReview>>? _cloudSub;
 
-  final List<BookReview> _reviews = [
-    BookReview(
-      id: 'rev_1',
-      bookId: 'ol_flutter_apprentice',
-      bookTitle: 'Flutter Apprentice',
-      content: 'Bab 3 membahas navigasi dengan jelas.',
-      createdAt: DateTime(2026, 12, 18, 10, 0),
-      isSynced: true,
-    ),
-    BookReview(
-      id: 'rev_2',
-      bookId: 'ol_clean_code',
-      bookTitle: 'Clean Code',
-      content: 'Fokus penamaan fungsi yang rapi.',
-      createdAt: DateTime(2026, 12, 16, 16, 15),
-      isSynced: true,
-    ),
-  ];
+  final List<BookReview> _reviews = [];
 
   bool _isSyncing = false;
 
@@ -52,13 +38,33 @@ class ReviewState extends ChangeNotifier {
   void bindUser(String uid) {
     final cleanUid = uid.trim();
     if (cleanUid == _uid) return;
+    _cloudSub?.cancel();
+    _cloudSub = null;
     _uid = cleanUid;
+    _reviews.clear();
     if (_uid.isNotEmpty && _firestore != null) {
       _cloudStream = _firestore.watchReviews(_uid).asBroadcastStream();
+      _cloudSub = _cloudStream!.listen((cloudItems) {
+        final cloudIds = cloudItems.map((e) => e.id).toSet();
+        final unsyncedLocal = _reviews
+            .where((r) => !r.isSynced && !cloudIds.contains(r.id))
+            .toList();
+        _reviews
+          ..clear()
+          ..addAll(unsyncedLocal)
+          ..addAll(cloudItems);
+        notifyListeners();
+      });
     } else {
       _cloudStream = null;
     }
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _cloudSub?.cancel();
+    super.dispose();
   }
 
   List<BookReview> reviewsForBook(String bookId) {
@@ -71,12 +77,10 @@ class ReviewState extends ChangeNotifier {
   Future<void> load() async {
     if (_db == null) return;
     final saved = await _db.getReviews();
-    if (saved.isNotEmpty) {
-      _reviews
-        ..clear()
-        ..addAll(saved);
-      notifyListeners();
-    }
+    _reviews
+      ..clear()
+      ..addAll(saved);
+    notifyListeners();
   }
 
   /// Menyimpan ulasan secara lokal terlebih dahulu, lalu mencoba mengirim ke REST API.
